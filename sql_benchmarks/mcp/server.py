@@ -36,9 +36,13 @@ Environment variables:
     SB_MCP_PORT     Port for --transport http (default: 8765)
 """
 import os
+import re
 
 import httpx
 from fastmcp import FastMCP
+
+_EXP_ID_RE = re.compile(r"^[0-9a-f]{8}$")
+_TEMPLATE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 # Optional and deliberately NOT defaulted to localhost:8000. Nine of the ten
 # tools below are backed by ResultReader / CatalogReader, which are pure
@@ -60,21 +64,9 @@ mcp = FastMCP(
 _ASGI_CLIENT = None
 
 
-def _client() -> httpx.AsyncClient:
-    """HTTP client for the lab API.
-
-    Two modes, and the default is the one that needs no setup:
-
-      in-process (default)  The FastAPI app is mounted via ASGITransport. Same
-                            routing, same validation, same handlers -- there is
-                            no second code path to drift -- but no socket, no
-                            port, and no server to start.
-      remote (SB_API_BASE)  A real HTTP client, for when the API runs
-                            elsewhere.
-    """
+def _asgi_client() -> httpx.AsyncClient:
+    """In-process ASGI HTTP client backed by the FastAPI app (no socket or port)."""
     global _ASGI_CLIENT
-    if API_BASE:
-        return httpx.AsyncClient(base_url=API_BASE, timeout=30)
     if _ASGI_CLIENT is None:
         from sql_benchmarks.api.app import create_app
         _ASGI_CLIENT = httpx.AsyncClient(
@@ -85,10 +77,46 @@ def _client() -> httpx.AsyncClient:
     return _ASGI_CLIENT
 
 
+def _decode_json_response(resp: httpx.Response) -> dict:
+    """Decode a JSON response safely without crashing on non-JSON HTTP error pages."""
+    try:
+        return resp.json()
+    except ValueError:
+        return {
+            "error": f"Lab API returned non-JSON response (HTTP {resp.status_code}).",
+            "status_code": resp.status_code,
+        }
+
+
+def _validate_experiment_id(experiment_id: str) -> dict | None:
+    if not isinstance(experiment_id, str) or not _EXP_ID_RE.fullmatch(experiment_id):
+        return {
+            "error": (
+                f"Invalid experiment_id: {experiment_id!r}. "
+                "Expected an 8-character lowercase hex ID."
+            )
+        }
+    return None
+
+
+def _validate_template_name(name: str) -> dict | None:
+    if (
+        not isinstance(name, str)
+        or not _TEMPLATE_NAME_RE.fullmatch(name)
+        or ".." in name
+    ):
+        return {"error": f"Invalid template name: {name!r}."}
+    return None
+
+
 async def _get(path: str, params: dict | None = None) -> dict:
-    client = _client()
+    if API_BASE:
+        async with httpx.AsyncClient(base_url=API_BASE, timeout=30) as client:
+            resp = await client.get(path, params=params or {})
+            return _decode_json_response(resp)
+    client = _asgi_client()
     resp = await client.get(path, params=params or {})
-    return resp.json()
+    return _decode_json_response(resp)
 
 
 @mcp.tool()
@@ -117,7 +145,7 @@ async def list_suites(category: str, include_sql: bool = False) -> dict:
 
 
 @mcp.tool()
-async def list_results(suite: str = None, engine: str = None) -> dict:
+async def list_results(suite: str | None = None, engine: str | None = None) -> dict:
     """
     List completed benchmark experiments.
 
@@ -126,11 +154,15 @@ async def list_results(suite: str = None, engine: str = None) -> dict:
         engine: Optional filter by engine name (e.g. "duckdb").
     """
     params = {k: v for k, v in {"suite": suite, "engine": engine}.items() if v}
-    return await _get(f"/v1/results", params)
+    return await _get("/v1/results", params)
 
 
 @mcp.tool()
-async def analyze_experiment(experiment_id: str, intent: str, partition: str = None) -> dict:
+async def analyze_experiment(
+    experiment_id: str,
+    intent: str,
+    partition: str | None = None,
+) -> dict:
     """
     Analyze a completed experiment. Choose the right intent for your question.
     
@@ -148,6 +180,8 @@ async def analyze_experiment(experiment_id: str, intent: str, partition: str = N
         intent: The type of analysis to perform.
         partition: Optional partition key. Only used if intent is "compare".
     """
+    if err := _validate_experiment_id(experiment_id):
+        return err
     if intent == "summary":
         return await _get(f"/v1/results/{experiment_id}/projections/summary")
     elif intent == "means":
@@ -168,7 +202,7 @@ async def analyze_experiment(experiment_id: str, intent: str, partition: str = N
 
 
 @mcp.tool()
-async def recommend_engine(suite: str = None, scale: str = None) -> dict:
+async def recommend_engine(suite: str | None = None, scale: str | None = None) -> dict:
     """
     Get an engine recommendation based on pre-computed benchmark data.
     Returns the fastest engine for the given workload with confidence level and reasoning.
@@ -223,7 +257,7 @@ async def submit_experiment(config_yaml: str) -> dict:
         }
     async with httpx.AsyncClient(base_url=API_BASE, timeout=30) as c:
         resp = await c.post("/v1/experiments", json={"config_yaml": config_yaml})
-        return resp.json()
+        return _decode_json_response(resp)
 
 
 @mcp.tool()
@@ -235,6 +269,8 @@ async def get_experiment_status(experiment_id: str) -> dict:
     Args:
         experiment_id: 8-character experiment ID returned by submit_experiment().
     """
+    if err := _validate_experiment_id(experiment_id):
+        return err
     return await _get(f"/v1/experiments/{experiment_id}/status")
 
 
@@ -244,7 +280,7 @@ async def list_categories() -> dict:
     List the category taxonomy to narrow down test suites.
     Small payload — call this FIRST to narrow the suite search.
     """
-    return await _get(f"/v1/catalog/categories")
+    return await _get("/v1/catalog/categories")
 
 
 @mcp.tool()
@@ -253,7 +289,7 @@ async def list_templates() -> dict:
     List curated experiment templates. Each is a valid, human-authored
     config you can get_template(name) and adapt.
     """
-    return await _get(f"/v1/catalog/templates")
+    return await _get("/v1/catalog/templates")
 
 
 @mcp.tool()
@@ -264,6 +300,8 @@ async def get_template(name: str) -> dict:
     Args:
         name: Name of the template from list_templates().
     """
+    if err := _validate_template_name(name):
+        return err
     return await _get(f"/v1/catalog/templates/{name}")
 
 

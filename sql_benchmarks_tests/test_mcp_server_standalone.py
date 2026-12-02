@@ -47,3 +47,45 @@ def test_api_base_is_not_defaulted_to_localhost():
     src = inspect.getsource(server)
     assert 'os.getenv("SB_API_BASE")' in src
     assert 'os.getenv("SB_API_BASE", "http://localhost:8000")' not in src
+
+
+def test_rejects_invalid_or_traversal_experiment_id_and_template_name():
+    for bad_id in ("../experiments", "1234", "ABCDEF12", "deadbeef/../../x", ""):
+        res_a = _call(server.analyze_experiment, bad_id, "summary")
+        assert "error" in res_a and "Invalid experiment_id" in res_a["error"]
+        res_s = _call(server.get_experiment_status, bad_id)
+        assert "error" in res_s and "Invalid experiment_id" in res_s["error"]
+
+    for bad_name in ("../../etc/passwd", "a/b", "foo?bar=1", "..", ""):
+        res_t = _call(server.get_template, bad_name)
+        assert "error" in res_t and "Invalid template name" in res_t["error"]
+
+
+def test_remote_get_closes_async_client_and_handles_non_json_error(monkeypatch):
+    closed = []
+
+    class _FakeResponse:
+        status_code = 502
+
+        def json(self):
+            raise ValueError("not json")
+
+    class _FakeAsyncClient:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            closed.append(True)
+
+        async def get(self, path, params=None):
+            return _FakeResponse()
+
+    monkeypatch.setattr(server, "API_BASE", "http://example.invalid:8000")
+    monkeypatch.setattr(server.httpx, "AsyncClient", _FakeAsyncClient)
+
+    out = _call(server.list_categories)
+    assert closed == [True], "Remote httpx.AsyncClient must be closed via async with"
+    assert "error" in out and out["status_code"] == 502
