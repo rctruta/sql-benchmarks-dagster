@@ -62,13 +62,13 @@ def test_engine_delegates_run_query():
         mock_instance = MockClient.return_value
         mock_instance.run_query.return_value = 1.5
 
-        engine = QuackEngine(data_folder="/tmp/q")
+        engine = QuackEngine(data_folder="/tmp/q", token="test-quack-token")
         result = engine.run_query(sql="SELECT 1", partition_key="tiny",
                                   engine_params={"server_threads": 2})
 
         mock_thrash.assert_called_once()
         MockClient.assert_called_once_with(
-            data_folder="/tmp/q", port=9494, token="sb-local-quack-token",
+            data_folder="/tmp/q", port=9494, token="test-quack-token",
             pushdown=False, arrow=False,
         )
         mock_instance.run_query.assert_called_once_with(
@@ -163,10 +163,10 @@ def test_attach_mode_uses_remote_catalog_not_remote_query():
 def test_engine_passes_pushdown_flag_to_client():
     with patch("sql_benchmarks.resources.quack.QuackClient") as MockClient, \
          patch("sql_benchmarks.resources.quack.thrash_os_cache"):
-        engine = QuackEngine(data_folder="/tmp/q", port=9495, pushdown=True)
+        engine = QuackEngine(data_folder="/tmp/q", port=9495, token="test-quack-token", pushdown=True)
         engine.run_query(sql="SELECT 1", partition_key="tiny")
         MockClient.assert_called_once_with(
-            data_folder="/tmp/q", port=9495, token="sb-local-quack-token",
+            data_folder="/tmp/q", port=9495, token="test-quack-token",
             pushdown=True, arrow=False,
         )
 

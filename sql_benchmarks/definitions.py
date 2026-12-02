@@ -31,7 +31,7 @@ from .jobs import benchmark_job
 
 # 4. CONFIG
 pg_user = os.getenv("POSTGRES_USER", "postgres")
-pg_password = os.getenv("POSTGRES_PASSWORD", "password")
+pg_password = os.getenv("POSTGRES_PASSWORD", "")
 pg_host = os.getenv("POSTGRES_HOST", "localhost")
 pg_port = os.getenv("POSTGRES_PORT", "5432")
 pg_db = os.getenv("POSTGRES_DB", "postgres")
@@ -126,14 +126,14 @@ defs = Definitions(
         "quack": QuackEngine(
             data_folder=os.path.join(DATA_DIR, "quack"),
             port=int(os.getenv("SB_QUACK_PORT", "9494")),
-            token=os.getenv("SB_QUACK_TOKEN", "sb-local-quack-token"),
+            token=os.getenv("SB_QUACK_TOKEN", ""),
         ),
         # Same protocol, server-side execution via remote.query() — own data
         # folder and port so it never contends with the attach-mode engine.
         "quack_pushdown": QuackEngine(
             data_folder=os.path.join(DATA_DIR, "quack_pushdown"),
             port=int(os.getenv("SB_QUACK_PUSHDOWN_PORT", "9495")),
-            token=os.getenv("SB_QUACK_TOKEN", "sb-local-quack-token"),
+            token=os.getenv("SB_QUACK_TOKEN", ""),
             pushdown=True,
         ),
         # DuckDB-over-Quack measured through GizmoData's ADBC Quack driver
@@ -144,14 +144,14 @@ defs = Definitions(
         "quack_arrow": QuackEngine(
             data_folder=os.path.join(DATA_DIR, "quack_arrow"),
             port=int(os.getenv("SB_QUACK_ARROW_PORT", "9497")),
-            token=os.getenv("SB_QUACK_TOKEN", "sb-local-quack-token"),
+            token=os.getenv("SB_QUACK_TOKEN", ""),
             pushdown=True,
             arrow=True,
         ),
         "quack_adbc": QuackAdbcEngine(
             data_folder=os.path.join(DATA_DIR, "quack_adbc"),
             port=int(os.getenv("SB_QUACK_ADBC_PORT", "9496")),
-            token=os.getenv("SB_QUACK_TOKEN", "sb-local-quack-token"),
+            token=os.getenv("SB_QUACK_TOKEN", ""),
             pushdown=True,
         ),
         "actian": ActianEngine(),
