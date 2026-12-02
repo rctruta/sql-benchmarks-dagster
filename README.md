@@ -7,7 +7,7 @@
 # SQL Benchmarking Laboratory
 
 [![CI](https://img.shields.io/github/actions/workflow/status/rctruta/sql-benchmarks-dagster/test.yaml?branch=main&label=CI)](https://github.com/rctruta/sql-benchmarks-dagster/actions/workflows/test.yaml)
-[![ai-sec-gate L4](https://img.shields.io/github/actions/workflow/status/rctruta/sql-benchmarks-dagster/test.yaml?branch=main&label=ai-sec-gate%20L4)](https://github.com/rctruta/ai-sec-gate)
+[![Security Posture](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/rctruta/sql-benchmarks-dagster/badges/sec-posture.json)](https://github.com/rctruta/sql-benchmarks-dagster/actions/workflows/test.yaml)
 [![Published MCP](https://img.shields.io/github/actions/workflow/status/rctruta/sql-benchmarks-dagster/published_mcp.yml?label=MCP%20smoke)](https://github.com/rctruta/sql-benchmarks-dagster/actions/workflows/published_mcp.yml)
 [![PyPI](https://img.shields.io/pypi/v/sqlbenchdag)](https://pypi.org/project/sqlbenchdag/)
 [![Python](https://img.shields.io/pypi/pyversions/sqlbenchdag)](https://pypi.org/project/sqlbenchdag/)

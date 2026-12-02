@@ -5,10 +5,15 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  schedule:
+    - cron: "0 7 * * 1"  # Weekly Monday 07:00 UTC CVE & posture refresh
+  workflow_dispatch:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     
     steps:
     - name: Checkout Code
@@ -36,7 +41,24 @@ jobs:
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         uvx pre-commit install
-        uvx ai-sec-gate check . --prove --with-deps-audit --min-level 4
+        uvx ai-sec-gate check . --prove --with-deps-audit --min-level 4 --badge /tmp/sec-posture.json
+
+    - name: Publish live security posture badge to badges branch
+      if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      run: |
+        [ -f /tmp/sec-posture.json ] || exit 0
+        REMOTE_URL="$(git config --get remote.origin.url)"
+        AUTH_HEADER="$(git config --get http.https://github.com/.extraheader || true)"
+        BADGE_TMP="$(mktemp -d)"
+        cp /tmp/sec-posture.json "$BADGE_TMP/sec-posture.json"
+        git -C "$BADGE_TMP" init -q -b badges
+        git -C "$BADGE_TMP" config user.name "github-actions[bot]"
+        git -C "$BADGE_TMP" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        [ -n "$AUTH_HEADER" ] && git -C "$BADGE_TMP" config http.https://github.com/.extraheader "$AUTH_HEADER"
+        git -C "$BADGE_TMP" add sec-posture.json
+        git -C "$BADGE_TMP" commit -q -m "chore: update live security posture badge"
+        git -C "$BADGE_TMP" push -f "$REMOTE_URL" badges:refs/heads/badges
+        rm -rf "$BADGE_TMP"
 
     - name: Check Dependency Drift
       env:
