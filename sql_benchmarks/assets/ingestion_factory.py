@@ -5,6 +5,7 @@ from typing import List
 from ..constants import DATA_DIR, EXPERIMENTS_DIR, ACTIVE_CONFIG_PATH
 from ..partitions import partitions_def
 from ..utils.common import load_context, get_engine_asset_prefix, get_scoped_asset_name
+from ..utils.paths import safe_join
 
 CTX = load_context()
 ACTIVE_ENGINES = CTX.get('engines', []) 
@@ -56,7 +57,7 @@ def make_ingestion_asset(engine: str, table_name: str):
         
         # 2. FIND THE EXACT FILE
         filename = f"{table_name}_{partition_key}.parquet"
-        parquet_path = os.path.join(DATA_DIR, "staging", filename)
+        parquet_path = safe_join(DATA_DIR, "staging", filename)
         
         if not os.path.exists(parquet_path):
              raise FileNotFoundError(f"Parquet file not found: {parquet_path}")

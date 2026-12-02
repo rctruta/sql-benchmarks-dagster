@@ -19,9 +19,9 @@ else
     echo "[1/4] Virtual environment already exists."
 fi
 
-# 2. Install dependencies with uv
-echo "[2/4] Installing dependencies with uv..."
-uv pip install --python venv/bin/python -r requirements.txt
+# 2. Install dependencies from pyproject.toml + uv.lock
+echo "[2/4] Syncing dependencies with uv..."
+UV_PROJECT_ENVIRONMENT=venv uv sync --frozen --extra dev
 
 # 3. Create Required Directories
 echo "[3/4] Initializing filesystem..."

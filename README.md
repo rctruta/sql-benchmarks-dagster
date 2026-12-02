@@ -6,6 +6,13 @@
 
 # SQL Benchmarking Laboratory
 
+[![CI](https://img.shields.io/github/actions/workflow/status/rctruta/sql-benchmarks-dagster/test.yaml?branch=main&label=CI)](https://github.com/rctruta/sql-benchmarks-dagster/actions/workflows/test.yaml)
+[![ai-sec-gate L4](https://img.shields.io/github/actions/workflow/status/rctruta/sql-benchmarks-dagster/test.yaml?branch=main&label=ai-sec-gate%20L4)](https://github.com/rctruta/ai-sec-gate)
+[![Published MCP](https://img.shields.io/github/actions/workflow/status/rctruta/sql-benchmarks-dagster/published_mcp.yml?label=MCP%20smoke)](https://github.com/rctruta/sql-benchmarks-dagster/actions/workflows/published_mcp.yml)
+[![PyPI](https://img.shields.io/pypi/v/sqlbenchdag)](https://pypi.org/project/sqlbenchdag/)
+[![Python](https://img.shields.io/pypi/pyversions/sqlbenchdag)](https://pypi.org/project/sqlbenchdag/)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 > **A deterministic, orchestrated harness for verifying database performance at scale.**
 > Developed by Ramona C. Truta
 
@@ -180,6 +187,12 @@ chain (reproducibility, integrity, timestamp, authorship) and how to verify each
 Reproducibility and integrity are **automatic** on every run; timestamp and
 signature are **optional** steps you add only when publishing — the producer
 workflow is [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+---
+
+## Security & Supply-Chain Gate
+
+Every push and pull request runs `uvx ai-sec-gate check . --prove --with-deps-audit --min-level 4` in [test.yaml](.github/workflows/test.yaml): Ruff Bandit (`S`) SAST linting, `gitleaks` secret-scanning pre-commit hooks verified by active probes, 40-char SHA-pinned GitHub Actions, and `pip-audit` dependency checks.
 
 ---
 

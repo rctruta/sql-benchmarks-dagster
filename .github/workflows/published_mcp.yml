@@ -25,10 +25,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
 
       # Nothing starts serve.py here, on purpose. The published entry point
       # reads the committed capsules directly; the repo-root mcp_server.py is a
@@ -36,8 +36,12 @@ jobs:
       # needing one, the two have been confused and the smoke test is the thing
       # that should say so.
       - name: Published MCP server, cold install
+        env:
+          SMOKE_MCP_STDERR_LOG: ${{ runner.temp }}/smoke_mcp_stderr.log
         run: python3 scripts/dev/smoke_published_mcp.py
 
       - name: Server stderr on failure
         if: failure()
-        run: tail -200 /tmp/smoke_mcp_stderr.log || true
+        env:
+          SMOKE_MCP_STDERR_LOG: ${{ runner.temp }}/smoke_mcp_stderr.log
+        run: tail -200 "$SMOKE_MCP_STDERR_LOG" || true

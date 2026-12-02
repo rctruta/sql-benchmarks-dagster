@@ -8,6 +8,7 @@ import subprocess
 import sys
 from typing import Dict, Any, Optional
 
+from ..utils.paths import safe_join
 from .duckdb_client import refuse_cold
 
 logger = logging.getLogger("dagster")
@@ -56,7 +57,7 @@ class DuckDBVersionClient:
         if partition_key is None:
             return os.path.join(self.data_folder, "benchmark.duckdb")
         db_filename = f"benchmark_{partition_key}.duckdb"
-        return os.path.join(self.data_folder, db_filename)
+        return safe_join(self.data_folder, db_filename)
 
     def bulk_load(
         self,

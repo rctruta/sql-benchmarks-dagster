@@ -1,17 +1,28 @@
 import glob
 import json
+import logging
 import os
 from typing import Any, Dict, List, Optional
 
 import yaml
 
+logger = logging.getLogger(__name__)
+
 from ...constants import CONFIG_ARCHIVE_DIR, EXPERIMENTS_DIR, RESULTS_DIR
+from ...utils.paths import safe_join
 from ..models.results import (
     ExperimentSummary,
     Fragment,
     FragmentMeta,
     FragmentMetrics,
 )
+
+
+def _safe_path(base: str, *parts: str) -> Optional[str]:
+    try:
+        return safe_join(base, *parts)
+    except ValueError:
+        return None
 
 
 class ResultReader:
@@ -26,21 +37,24 @@ class ResultReader:
         ]
 
     def get_metadata(self, exp_id: str) -> Optional[Dict]:
-        path = os.path.join(RESULTS_DIR, exp_id, f"metadata_{exp_id}.json")
-        if not os.path.exists(path):
+        path = _safe_path(RESULTS_DIR, exp_id, f"metadata_{exp_id}.json")
+        if not path or not os.path.exists(path):
             return None
         with open(path) as f:
             return json.load(f)
 
     def get_config(self, exp_id: str) -> Optional[Dict]:
-        path = os.path.join(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml")
-        if not os.path.exists(path):
+        path = _safe_path(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml")
+        if not path or not os.path.exists(path):
             return None
         with open(path) as f:
             return yaml.safe_load(f)
 
     def get_fragments(self, exp_id: str) -> List[Fragment]:
-        pattern = os.path.join(RESULTS_DIR, exp_id, "fragments", "*.json")
+        frag_dir = _safe_path(RESULTS_DIR, exp_id, "fragments")
+        if not frag_dir:
+            return []
+        pattern = os.path.join(frag_dir, "*.json")
         fragments = []
         for fpath in glob.glob(pattern):
             try:
@@ -68,15 +82,18 @@ class ResultReader:
                     ),
                     parameters=data.get("parameters", {}),
                 ))
-            except Exception:
+            except Exception as exc:
+                logger.debug("Skipping unreadable fragment %s: %s", fpath, exc)
                 continue
         return fragments
 
     def has_csv(self, exp_id: str) -> bool:
-        return os.path.exists(os.path.join(RESULTS_DIR, exp_id, f"{exp_id}.csv"))
+        path = _safe_path(RESULTS_DIR, exp_id, f"{exp_id}.csv")
+        return bool(path and os.path.exists(path))
 
     def has_dashboard(self, exp_id: str) -> bool:
-        return os.path.exists(os.path.join(RESULTS_DIR, exp_id, f"{exp_id}.html"))
+        path = _safe_path(RESULTS_DIR, exp_id, f"{exp_id}.html")
+        return bool(path and os.path.exists(path))
 
     def build_summary(self, exp_id: str) -> ExperimentSummary:
         fragments = self.get_fragments(exp_id)
@@ -116,13 +133,16 @@ class ResultReader:
         return summaries
 
     def is_queued(self, exp_id: str) -> bool:
-        return os.path.exists(os.path.join(EXPERIMENTS_DIR, "queue", f"{exp_id}.yaml"))
+        path = _safe_path(EXPERIMENTS_DIR, "queue", f"{exp_id}.yaml")
+        return bool(path and os.path.exists(path))
 
     def is_complete(self, exp_id: str) -> bool:
-        return os.path.exists(os.path.join(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml"))
+        path = _safe_path(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml")
+        return bool(path and os.path.exists(path))
 
     def results_exist(self, exp_id: str) -> bool:
-        return os.path.isdir(os.path.join(RESULTS_DIR, exp_id))
+        path = _safe_path(RESULTS_DIR, exp_id)
+        return bool(path and os.path.isdir(path))
 
     def has_failure(self, exp_id: str) -> bool:
         from ...failure_marker import has_failure as _has_failure

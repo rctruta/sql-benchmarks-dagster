@@ -1,3 +1,4 @@
+import os
 import time
 import socket
 import docker
@@ -286,13 +287,17 @@ class TypeDBEngine(ConfigurableResource):
             if self._port_open():
                 try:
                     from typedb.driver import TypeDB, Credentials, DriverOptions  # noqa: PLC0415
-                    creds = Credentials("admin", "password")
+                    creds = Credentials(
+                        os.getenv("TYPEDB_USERNAME", "admin"),
+                        os.getenv("TYPEDB_PASSWORD", ""),
+                    )
                     opts = DriverOptions(is_tls_enabled=False)
                     with TypeDB.driver(self.address, creds, opts) as driver:
                         driver.databases.all()
                     return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    import logging
+                    logging.getLogger(__name__).debug("TypeDB not ready yet: %s", exc)
             time.sleep(1)
 
         raise TimeoutError(f"TypeDB at {self.address} did not become ready within {timeout}s")

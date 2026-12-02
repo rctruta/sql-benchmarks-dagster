@@ -1,5 +1,8 @@
-import os
 import hashlib
+import logging
+import os
+
+logger = logging.getLogger(__name__)
 
 class IntegrityMonitor:
     """
@@ -24,7 +27,8 @@ class IntegrityMonitor:
                 try:
                     with open(path, "rb") as f:
                         state[rel_path] = hashlib.sha256(f.read()).hexdigest()
-                except Exception:
+                except OSError as exc:
+                    logger.debug("Skipping unreadable file %s: %s", rel_path, exc)
                     continue
         return state
 

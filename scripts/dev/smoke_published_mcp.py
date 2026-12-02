@@ -53,10 +53,20 @@ def die(msg, proc=None, stderr_path=None):
 
 
 def main():
+    import os
+    import tempfile
+
     if not shutil.which("uvx"):
         die("uvx is not on PATH; install uv first (astral.sh/uv)")
 
-    err = open("/tmp/smoke_mcp_stderr.log", "w")
+    log_path = os.getenv("SMOKE_MCP_STDERR_LOG")
+    if log_path:
+        err = open(log_path, "w")
+    else:
+        err = tempfile.NamedTemporaryFile(
+            mode="w", prefix="smoke_mcp_stderr_", suffix=".log", delete=False
+        )
+        log_path = err.name
     proc = subprocess.Popen(
         ["uvx", "--quiet", "--refresh", "--from", PACKAGE, SCRIPT],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
@@ -67,8 +77,7 @@ def main():
             proc.stdin.write(json.dumps(r) + "\n")
         proc.stdin.flush()
     except BrokenPipeError:
-        die("the server exited before accepting the handshake", proc,
-            "/tmp/smoke_mcp_stderr.log")
+        die("the server exited before accepting the handshake", proc, log_path)
 
     # --refresh forces a real download, so first byte can take a while.
     replies, start = {}, time.monotonic()
@@ -90,7 +99,7 @@ def main():
 
     proc.kill()
     err.close()
-    log = "/tmp/smoke_mcp_stderr.log"
+    log = log_path
 
     if 1 not in replies:
         die(f"no initialize response within {DEADLINE:.0f}s", proc, log)

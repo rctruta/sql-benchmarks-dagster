@@ -488,8 +488,11 @@ class Orchestrator:
                     f"\n\nDataset scale definitions from the sealed config "
                     f"(partition label -> parameter value): {json.dumps(definitions)}"
                 )
-        except Exception:
-            pass  # analyzer still works without it, just hedges more
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).debug(
+                "Could not fetch scale definitions for %s: %s", exp_id, exc
+            )  # analyzer still works without it, just hedges more
 
         analyzer_brief = (
             f"The experiment {exp_id} has completed. Original user goal: {self.goal}"

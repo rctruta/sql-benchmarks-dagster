@@ -21,11 +21,13 @@ import os
 import time
 from typing import Optional
 
+from .utils.paths import safe_join
+
 FAILURE_MARKER_FILENAME = "failure.json"
 
 
 def marker_path(results_dir: str, exp_id: str) -> str:
-    return os.path.join(results_dir, exp_id, FAILURE_MARKER_FILENAME)
+    return safe_join(results_dir, exp_id, FAILURE_MARKER_FILENAME)
 
 
 def write_failure_marker(
@@ -35,7 +37,7 @@ def write_failure_marker(
     error: str,
     traceback_text: Optional[str] = None,
 ) -> None:
-    exp_dir = os.path.join(results_dir, exp_id)
+    exp_dir = safe_join(results_dir, exp_id)
     os.makedirs(exp_dir, exist_ok=True)
     payload = {
         "experiment_id": exp_id,

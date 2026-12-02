@@ -6,6 +6,7 @@ import os
 
 from ..constants import DATA_DIR, RESULTS_DIR
 from ..utils.common import load_context, get_scoped_asset_name
+from ..utils.paths import safe_join
 from ..partitions import partitions_def
 
 # Resolved inside assets to stay dynamic
@@ -39,7 +40,7 @@ def make_quality_asset(table_name):
         
         # 2. LOAD DATA
         filename = f"{table_name}_{partition_key}.parquet"
-        parquet_path = os.path.join(DATA_DIR, "staging", filename)
+        parquet_path = safe_join(DATA_DIR, "staging", filename)
         
         if not os.path.exists(parquet_path):
             raise FileNotFoundError(f"Staging file not found: {parquet_path}")

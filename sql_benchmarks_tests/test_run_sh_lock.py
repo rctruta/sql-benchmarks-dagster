@@ -48,7 +48,7 @@ def mock_run_sh():
     with open(TEST_RUN_SH, "w") as f:
         f.write(mock_content)
     
-    os.chmod(TEST_RUN_SH, 0o755)
+    os.chmod(TEST_RUN_SH, 0o700)
     
     # Cleanup previous lock if exists
     if os.path.exists(LOCK_FILE):

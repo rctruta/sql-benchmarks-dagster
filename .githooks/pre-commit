@@ -82,3 +82,11 @@ if [ -d "$ROOT/.gates" ]; then
       echo "  -> A local notes folder is reachable by git, or a note is tracked." >&2; exit 1; }
   fi
 fi
+
+# --- Secret Scanning (gitleaks) ----------------------------------------
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --no-banner || {
+    echo "  -> gitleaks detected a potential secret in staged changes." >&2
+    exit 1
+  }
+fi

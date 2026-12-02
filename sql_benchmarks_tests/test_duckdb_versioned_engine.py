@@ -85,7 +85,7 @@ def test_duckdb_version_client_execution():
 
         with duckdb.connect() as con:
             con.execute(
-                f"COPY (SELECT range AS id, range * 10 AS value FROM range(5000)) TO '{parquet_path}' (FORMAT PARQUET)"
+                f"COPY (SELECT range AS id, range * 10 AS value FROM range(5000)) TO '{parquet_path}' (FORMAT PARQUET)"  # noqa: S608  # local tempfile path in test
             )
 
         # Test both engine versions

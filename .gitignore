@@ -8,6 +8,7 @@ __pycache__/
 env/
 venv/
 .venv/
+.venv*/
 .env
 .DS_Store
 
