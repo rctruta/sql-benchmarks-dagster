@@ -20,7 +20,7 @@ class QuackEngine(ConfigurableResource):
     """
     data_folder: str
     port: int = 9494
-    token: str = os.getenv("QUACK_TOKEN", "sb-local-quack-token")
+    token: str = os.getenv("QUACK_TOKEN", "")
     # attach mode (False): client-side planning via USE remote.
     # pushdown (True): SQL text shipped via remote.query() — server-side execution.
     pushdown: bool = False
