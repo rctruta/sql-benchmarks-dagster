@@ -43,9 +43,9 @@ fi
 VENV_BIN="$(dirname "$PY")"
 export PATH="$VENV_BIN:$PATH"
 
-echo "[pre-push] running full test suite (this is the gate main relies on)…"
+echo "[pre-push] running fast unit test suite (CI runs full integration + e2e)…"
 if ! "$PY" -m pytest sql_benchmarks_tests/ \
-        --ignore=sql_benchmarks_tests/test_actian_integration.py \
+        -m "not integration and not e2e" \
         -q --no-header; then
     echo "" >&2
     echo "[pre-push] REFUSING PUSH: test suite is red." >&2
