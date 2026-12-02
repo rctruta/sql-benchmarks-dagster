@@ -52,7 +52,6 @@ jobs:
         PYTHONPATH: ${{ github.workspace }}
       run: |
         # The runner has Docker, so the Postgres/Quack tests run for real here —
-        # CI runs the FULL suite for maximum coverage (402+ pass). Only Actian is
-        # ignored (needs an SSH key). The `integration` marker exists for a fast
-        # LOCAL loop (`pytest -m "not integration"`), NOT to thin out CI.
-        uv run pytest sql_benchmarks_tests/ --ignore=sql_benchmarks_tests/test_actian_integration.py -v
+        # CI runs the FULL suite for maximum coverage. The `integration`/`e2e`
+        # markers keep the local pre-push loop fast (`-m "not integration and not e2e"`).
+        uv run pytest sql_benchmarks_tests/ -v

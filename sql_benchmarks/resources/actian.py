@@ -216,15 +216,19 @@ class ActianEngine(ConfigurableResource):
 
     def cleanup(self):
         """Clean up SSH tunnel and connections."""
+        closed = False
         if self._ssh_client:
             self._ssh_client.close()
             self._ssh_client = None
+            closed = True
 
         if self._tunnel:
             self._tunnel.stop()
             self._tunnel = None
+            closed = True
 
-        print("[Actian] Connections closed")
+        if closed:
+            print("[Actian] Connections closed")
 
     def __del__(self):
         """Ensure cleanup on garbage collection."""
