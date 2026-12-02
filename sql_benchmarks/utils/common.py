@@ -83,7 +83,7 @@ def get_tables_used_in_sql(sql_path, valid_tables_set):
     with open(sql_path, "r") as f:
         raw_template = f.read()
 
-    env = jinja2.Environment()
+    env = jinja2.Environment()  # noqa: S701  # AST-only SQL parsing; never renders HTML
     try:
         ast = env.parse(raw_template)
         required_vars = jinja2.meta.find_undeclared_variables(ast)

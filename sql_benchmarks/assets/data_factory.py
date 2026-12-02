@@ -4,6 +4,7 @@ from dagster import asset, AssetExecutionContext
 from ..partitions import partitions_def, SCENARIO_CONFIG
 from ..constants import DATA_DIR
 from ..utils.common import load_context, get_data_dependencies, get_scoped_asset_name
+from ..utils.paths import safe_join
 
 from ..plugins.data_sources import declarative_gen
 
@@ -36,7 +37,7 @@ def make_data_asset(table_name):
         
         # 1. Construct the path
         file_name = f"{table_name}_{partition_key}.parquet"
-        target_path = os.path.join(OUTPUT_DIR, file_name)
+        target_path = safe_join(OUTPUT_DIR, file_name)
         
         # 2. Ensure folder exists
         os.makedirs(os.path.dirname(target_path), exist_ok=True)

@@ -4,6 +4,7 @@ import re
 import time
 from contextlib import contextmanager
 from typing import Dict, Any, Optional
+from ..utils.paths import safe_join
 from ..utils.system import thrash_os_cache
 from .base_engine import IBenchmarkEngine
 
@@ -102,7 +103,7 @@ class DuckDBClient:
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
         with duckdb.connect(db_path, read_only=False) as con:
             con.execute(
-                f"CREATE OR REPLACE TABLE {target_table_name} AS SELECT * FROM read_parquet(?)",
+                f"CREATE OR REPLACE TABLE {target_table_name} AS SELECT * FROM read_parquet(?)",  # noqa: S608  # validated by _assert_safe_identifier
                 [filepath],
             )
              
@@ -143,8 +144,8 @@ class DuckDBClient:
         if partition_key is None:
             return os.path.join(self.data_folder, "benchmark.duckdb") 
         
-        db_filename = f"benchmark_{partition_key}.duckdb" 
-        return os.path.join(self.data_folder, db_filename)
+        db_filename = f"benchmark_{partition_key}.duckdb"
+        return safe_join(self.data_folder, db_filename)
 
     # --- Utility Methods ---
     # execute_query, get_connection, and execute_on_file are moved here

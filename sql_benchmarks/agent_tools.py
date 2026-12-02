@@ -317,8 +317,9 @@ def execute_tool(name: str, args: dict) -> str:
                                 f"to read the results."
                             )
                         }, indent=2)
-            except Exception:
-                pass
+            except Exception as exc:
+                import logging
+                logging.getLogger(__name__).debug("Pre-submit cache lookup skipped: %s", exc)
 
             res = client.post("/v1/experiments",
                               json={"config_yaml": config_yaml}, timeout=30)

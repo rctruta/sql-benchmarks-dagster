@@ -24,8 +24,9 @@ class ActianClient:
                 transport = self._ssh_client.get_transport()
                 if transport and transport.is_active():
                     return
-            except Exception:
-                pass
+            except Exception as exc:
+                import logging
+                logging.getLogger(__name__).debug("Existing SSH transport inactive: %s", exc)
             self._ssh_client = None
 
         import paramiko

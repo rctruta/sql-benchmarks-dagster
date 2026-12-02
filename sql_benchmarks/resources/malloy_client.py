@@ -14,13 +14,13 @@ REST contract (verified against ms2data/malloy-publisher:latest, 2026-07-14):
   body: {"query": "<malloy query text>"}
 """
 import json
+import logging
 import os
 import re
 import subprocess
 import time
-import urllib.request
 
-import logging
+import httpx
 
 from ..utils.system import thrash_os_cache
 from .storage import DataStore
@@ -101,9 +101,9 @@ class MalloyClient:
         deadline = time.monotonic() + self.ready_timeout_s
         while time.monotonic() < deadline:
             try:
-                with urllib.request.urlopen(url, timeout=2) as r:
-                    if r.status == 200:
-                        return
+                r = httpx.get(url, timeout=2)
+                if r.status_code == 200:
+                    return
             except Exception:
                 time.sleep(0.5)
         raise RuntimeError(
@@ -125,15 +125,11 @@ class MalloyClient:
         model = self._model_name(partition_key)
         url = (f"http://localhost:{self.port}/api/v0/environments/"
                f"{self.environment}/packages/{self.package}/models/{model}/query")
-        payload = json.dumps({"query": malloy_query}).encode()
-        req = urllib.request.Request(
-            url, data=payload, headers={"Content-Type": "application/json"},
-            method="POST")
 
         start = time.perf_counter()
-        with urllib.request.urlopen(req, timeout=600) as r:
-            body = r.read()
-            status = r.status
+        r = httpx.post(url, json={"query": malloy_query}, timeout=600)
+        body = r.content
+        status = r.status_code
         duration = time.perf_counter() - start
 
         if status != 200:
@@ -151,12 +147,9 @@ class MalloyClient:
         model = self._model_name(partition_key)
         url = (f"http://localhost:{self.port}/api/v0/environments/"
                f"{self.environment}/packages/{self.package}/models/{model}/query")
-        payload = json.dumps({"query": malloy_query}).encode()
-        req = urllib.request.Request(
-            url, data=payload, headers={"Content-Type": "application/json"},
-            method="POST")
-        with urllib.request.urlopen(req, timeout=600) as r:
-            parsed = json.loads(r.read())
+        r = httpx.post(url, json={"query": malloy_query}, timeout=600)
+        r.raise_for_status()
+        parsed = r.json()
         result = json.loads(parsed["result"])
         rows = []
         for rec in result["data"]["array_value"]:

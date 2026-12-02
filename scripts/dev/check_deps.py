@@ -24,11 +24,9 @@ otherwise reported as missing.
 
 Usage:
     python scripts/dev/check_deps.py            # report drift; exit 1 if any
-    python scripts/dev/check_deps.py --fix       # append missing deps (pinned to
-                                                 # installed version) to requirements.txt
 
-Declared set = UNION of requirements.txt + pyproject [project.dependencies] +
-all optional-dependency groups, so a dep declared in either file is accepted.
+Declared set = pyproject.toml [project.dependencies] + all optional-dependency
+groups.
 """
 import argparse
 import ast
@@ -40,7 +38,6 @@ from importlib import metadata
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCAN_DIRS = ["sql_benchmarks", "sql_benchmarks_tests", "scripts"]
-REQUIREMENTS = os.path.join(REPO_ROOT, "requirements.txt")
 PYPROJECT = os.path.join(REPO_ROOT, "pyproject.toml")
 
 # First-party top-level package names to ignore (local sibling modules under the
@@ -124,11 +121,6 @@ def _source_text() -> str:
 
 def _declared_names() -> set:
     declared = set()
-    if os.path.exists(REQUIREMENTS):
-        for line in open(REQUIREMENTS):
-            line = line.strip()
-            if line and not line.startswith("#"):
-                declared.add(_norm(re.split(r"[<>=!~;\[ ]", line, 1)[0]))
     if os.path.exists(PYPROJECT):
         with open(PYPROJECT, "rb") as f:
             data = tomllib.load(f)
@@ -179,9 +171,7 @@ def find_missing():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--fix", action="store_true",
-                    help="append missing deps (pinned to installed version) to requirements.txt")
-    args = ap.parse_args()
+    ap.parse_args()
 
     missing_import, missing_runtime = find_missing()
     missing = {**missing_import, **missing_runtime}
@@ -190,28 +180,13 @@ def main():
         print("Dependency check: every imported + runtime-loaded package is declared. ✓")
         return
 
-    print("DEPENDENCY DRIFT — used but NOT declared in requirements.txt / pyproject.toml:")
+    print("DEPENDENCY DRIFT — used but NOT declared in pyproject.toml:")
     for name in sorted(missing_import):
         print(f"  ✗ {name}  (imported; installed {missing_import[name] or 'NOT INSTALLED'})")
     for name in sorted(missing_runtime):
         print(f"  ✗ {name}  (runtime-loaded plugin; installed {missing_runtime[name] or 'NOT INSTALLED'})")
 
-    if args.fix:
-        lines = [f"{n}=={missing[n]}" for n in sorted(missing) if missing[n]]
-        skipped = [n for n in sorted(missing) if not missing[n]]
-        for n in skipped:
-            print(f"  ! skipping {n}: not installed in this env, cannot pin a version")
-        if lines:
-            with open(REQUIREMENTS, "a") as f:
-                f.write("\n# auto-added by check_deps.py --fix "
-                        "(mirror these into pyproject.toml [project.dependencies])\n")
-                f.write("\n".join(lines) + "\n")
-            print(f"\nAppended {len(lines)} dep(s) to requirements.txt. "
-                  "Mirror them into pyproject.toml, then re-run `uv lock`.")
-        return
-
-    print("\nRun with --fix to append them to requirements.txt (pinned to the "
-          "installed version), then mirror into pyproject.toml.")
+    print("\nAdd missing dependencies to pyproject.toml, then run `uv lock`.")
     sys.exit(1)
 
 

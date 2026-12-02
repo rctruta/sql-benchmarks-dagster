@@ -4,6 +4,7 @@ from typing import Dict, Any, Optional
 from .base_engine import IBenchmarkEngine 
 from .duckdb_client import DuckDBClient 
 from pydantic import ConfigDict
+from ..utils.paths import safe_join
 from ..utils.system import thrash_os_cache
 
 # The Engine is the immutable facade that satisfies the contract.
@@ -58,8 +59,8 @@ class DuckDBEngine(ConfigurableResource):
         if partition_key is None:
             return os.path.join(self.data_folder, "benchmark.duckdb") 
         
-        db_filename = f"benchmark_{partition_key}.duckdb" 
-        return os.path.join(self.data_folder, db_filename)
+        db_filename = f"benchmark_{partition_key}.duckdb"
+        return safe_join(self.data_folder, db_filename)
 
     def clear_cache(self):
         

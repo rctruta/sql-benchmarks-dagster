@@ -141,7 +141,7 @@ def _check_query_placeholders_bind(config: dict, source_label: str) -> None:
         return
 
     target_dir = get_target_sql_dir(config)
-    env = jinja2.Environment()
+    env = jinja2.Environment()  # noqa: S701  # AST-only SQL parsing; never renders HTML
 
     for engine in engines:
         dialect_dir = os.path.join(target_dir, get_engine_sql_dialect(engine))

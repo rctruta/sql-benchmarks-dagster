@@ -1,3 +1,4 @@
+import os
 import time
 import polars as pl
 from typing import Dict, Any, Optional
@@ -365,6 +366,9 @@ class TypeDBClient(SchemaFirstClient):
     # ------------------------------------------------------------------
 
     def _driver(self):
-        creds = Credentials("admin", "password")
+        creds = Credentials(
+            os.getenv("TYPEDB_USERNAME", "admin"),
+            os.getenv("TYPEDB_PASSWORD", ""),
+        )
         opts = DriverOptions(is_tls_enabled=False)
         return TypeDB.driver(self.address, creds, opts)

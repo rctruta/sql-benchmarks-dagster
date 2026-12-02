@@ -48,7 +48,7 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
     os.makedirs(os.path.dirname(args.db_path), exist_ok=True)
     with duckdb.connect(args.db_path, read_only=False) as con:
         con.execute(
-            f"CREATE OR REPLACE TABLE {args.table_name} AS SELECT * FROM read_parquet(?)",
+            f"CREATE OR REPLACE TABLE {args.table_name} AS SELECT * FROM read_parquet(?)",  # noqa: S608  # validated by _assert_safe_identifier
             [filepath],
         )
 

@@ -59,13 +59,13 @@ dependencies = [
     "psutil",
     "pyyaml",
     "numpy",
-    "paramiko<4.0.0",
+    "paramiko>=5.0.0",
     "sshtunnel>=0.4.0",
     "scp>=0.14.0",
     "fastapi>=0.111.0",
     "uvicorn[standard]>=0.29.0",
     "fastmcp>=0.1.0",
-    # Provides the `fastmcp` import name since the 4.x split; see requirements.txt.
+    # Provides the `fastmcp` import name since the 4.x split.
     "fastmcp-slim>=4.1.0",
     "httpx>=0.27.0",
     "typedb-driver",
@@ -83,7 +83,10 @@ dependencies = [
 dev = [
     "dagster-webserver",
     "pytest",
-    "matplotlib"
+    "matplotlib",
+    "python-dotenv",
+    "rich",
+    "uv>=0.5.0",
 ]
 
 [project.urls]
@@ -163,3 +166,15 @@ markers = [
     "integration: needs external infra (Docker Postgres, Quack server, remote Actian/TypeDB) — excluded from the default CI run",
     "e2e: a full experiment driven through the harness (slow)",
 ]
+
+[tool.ruff]
+extend-exclude = ["scratch", ".gates", ".claude", "sql_benchmarks/memory"]
+
+[tool.ruff.lint]
+select = ["S"]
+# S101: assert is used intentionally for invariants and pytest.
+# S603/S607: subprocess calls invoke trusted local toolchain binaries (git, docker, uv, dagster).
+ignore = ["S101", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"sql_benchmarks_tests/**" = ["S105", "S106", "S108"]

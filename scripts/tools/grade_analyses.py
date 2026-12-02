@@ -42,7 +42,7 @@ RESULTS_DIR = os.path.join(REPO_ROOT, "sql_benchmarks", "experiments", "results"
 # Unit may be wrapped in LaTeX (`$5.83\text{ ms}$` — gemini-3.5-flash writes
 # math notation) — allow an optional `\text{` between number and unit.
 DURATION_RE = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(?:\\text\{)?\s*(ms|milliseconds|s\b|seconds)", re.IGNORECASE)
+    r"\b(\d++(?:\.\d++)?)(?:\s*+\\text\{\s*+|\s*+)(ms|milliseconds|s\b|seconds)", re.IGNORECASE)
 # Ratio may be `12.2x`, `12.2×`, or LaTeX `12.2\times`.
 RATIO_RE = re.compile(r"[~≈]?(\d+(?:\.\d+)?)\s*(?:[x×]\b|\\times)")
 EXP_ID_RE = re.compile(r"^[0-9a-f]{8}$")

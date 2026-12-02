@@ -28,10 +28,10 @@ class ActianEngine(ConfigurableResource):
     # Actian database configuration
     database: str = os.getenv("ACTIAN_DATABASE", "benchmark_db")
     db_user: str = os.getenv("ACTIAN_USER", "ingres")
-    db_password: str = os.getenv("ACTIAN_PASSWORD", "AntiGravity")
+    db_password: str = os.getenv("ACTIAN_PASSWORD", "")
 
     # Remote paths
-    remote_data_dir: str = "/tmp/benchmark_data"
+    remote_data_dir: str = os.getenv("ACTIAN_REMOTE_DATA_DIR", "~/benchmark_data")
     vwload_path: str = "/opt/Actian/VectorVW/ingres/bin/vwload"
     actian_sql_path: str = "/opt/Actian/VectorVW/ingres/bin/sql"
 
@@ -230,5 +230,6 @@ class ActianEngine(ConfigurableResource):
         """Ensure cleanup on garbage collection."""
         try:
             self.cleanup()
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).debug("Actian cleanup failed during __del__: %s", exc)
