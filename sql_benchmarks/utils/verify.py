@@ -9,31 +9,92 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import hashlib
+import itertools
 import os
 import re
 import shutil
 import subprocess
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 _EXP_ID_RE = re.compile(r"^[0-9a-f]{8}$")
+_MAX_LEGACY_SUBDIRS_PER_NODE = 4
+_MAX_LEGACY_PERMUTATIONS = 128
 
 
 def compute_integrity_seal(results_dir: str) -> str:
-    """Compute the SHA-256 seal over every file in ``results_dir`` (excluding
-    ``integrity.seal`` and its sidecars such as ``integrity.seal.ots``).
+    """Compute the canonical, OS-independent SHA-256 seal over ``results_dir``.
+
+    Sorts subdirectories (``dirs.sort()``) and filenames (``sorted(files)``) at
+    every level and normalizes relative paths to POSIX ``/``, excluding
+    ``integrity.seal`` and its sidecars (e.g. ``integrity.seal.ots``).
     """
     hasher = hashlib.sha256()
-    for root, _dirs, files in os.walk(results_dir):
+    for root, dirs, files in os.walk(results_dir):
+        dirs.sort()
         for fname in sorted(files):
             if fname == "integrity.seal" or fname.startswith("integrity.seal."):
                 continue
             file_path = os.path.join(root, fname)
-            rel_path = os.path.relpath(file_path, results_dir)
+            rel_path = os.path.relpath(file_path, results_dir).replace(os.sep, "/")
             hasher.update(rel_path.encode("utf-8"))
             with open(file_path, "rb") as fh:
                 while chunk := fh.read(8192):
                     hasher.update(chunk)
     return hasher.hexdigest()
+
+
+def _matches_legacy_unsorted_dir_seal(results_dir: str, stored_seal: str) -> bool:
+    """Backwards-compatibility check for legacy capsules sealed before ``dirs.sort()``.
+
+    Prior versions called ``os.walk`` without sorting ``dirs``, so capsules sealed
+    on one filesystem (e.g. macOS APFS) visited subdirectories in a different order
+    than on another (e.g. Linux ext4). Checking bounded permutations of existing
+    subdirectory names preserves cryptographic tamper-evidence over every file
+    name and byte while keeping legacy Bitcoin-timestamped seals verifiable
+    across OSes.
+    """
+    tree: Dict[str, Tuple[List[str], List[Tuple[bytes, bytes]]]] = {}
+    for root, dirs, files in os.walk(results_dir):
+        sorted_dirs = sorted(dirs)
+        file_entries: List[Tuple[bytes, bytes]] = []
+        for fname in sorted(files):
+            if fname == "integrity.seal" or fname.startswith("integrity.seal."):
+                continue
+            file_path = os.path.join(root, fname)
+            rel_bytes = os.path.relpath(file_path, results_dir).replace(os.sep, "/").encode("utf-8")
+            with open(file_path, "rb") as fh:
+                file_entries.append((rel_bytes, fh.read()))
+        tree[root] = (sorted_dirs, file_entries)
+
+    branch_nodes = [r for r, (ds, _) in sorted(tree.items()) if len(ds) > 1]
+    if not branch_nodes:
+        return False
+    if any(len(tree[r][0]) > _MAX_LEGACY_SUBDIRS_PER_NODE for r in branch_nodes):
+        return False
+
+    perm_lists = [list(itertools.permutations(tree[r][0])) for r in branch_nodes]
+    total = 1
+    for pl in perm_lists:
+        total *= len(pl)
+        if total > _MAX_LEGACY_PERMUTATIONS:
+            return False
+
+    for combo in itertools.product(*perm_lists):
+        order_map = dict(zip(branch_nodes, combo))
+        hasher = hashlib.sha256()
+        stack = [results_dir]
+        while stack:
+            cur = stack.pop()
+            ds, file_entries = tree[cur]
+            for rel_bytes, data in file_entries:
+                hasher.update(rel_bytes)
+                hasher.update(data)
+            sub_order = order_map.get(cur, ds)
+            for subdir in reversed(sub_order):
+                stack.append(os.path.join(cur, subdir))
+        if hasher.hexdigest() == stored_seal:
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -127,7 +188,11 @@ def verify_capsule_target(
         )
 
     computed = compute_integrity_seal(capsule_dir)
+    legacy_match = False
     if computed != stored:
+        legacy_match = _matches_legacy_unsorted_dir_seal(capsule_dir, stored)
+
+    if computed != stored and not legacy_match:
         messages.extend(
             [
                 f"CRITICAL: integrity violation in {exp_id}!",
@@ -147,7 +212,12 @@ def verify_capsule_target(
             messages=tuple(messages),
         )
 
-    messages.append(f"[1/2] INTEGRITY  OK — {exp_id} bytes match the seal.")
+    if legacy_match:
+        messages.append(
+            f"[1/2] INTEGRITY  OK — {exp_id} bytes match the seal (legacy directory-order seal)."
+        )
+    else:
+        messages.append(f"[1/2] INTEGRITY  OK — {exp_id} bytes match the seal.")
 
     ots_path = seal_path + ".ots"
     if not check_ots or not os.path.isfile(ots_path):
@@ -159,7 +229,7 @@ def verify_capsule_target(
             valid=True,
             integrity_ok=True,
             stored_seal=stored,
-            computed_seal=computed,
+            computed_seal=stored if legacy_match else computed,
             timestamp_status="none",
             messages=tuple(messages),
         )
@@ -177,7 +247,7 @@ def verify_capsule_target(
             valid=True,
             integrity_ok=True,
             stored_seal=stored,
-            computed_seal=computed,
+            computed_seal=stored if legacy_match else computed,
             timestamp_status="unverified",
             messages=tuple(messages),
         )
@@ -208,7 +278,7 @@ def verify_capsule_target(
         valid=valid,
         integrity_ok=True,
         stored_seal=stored,
-        computed_seal=computed,
+        computed_seal=stored if legacy_match else computed,
         timestamp_status=ts_status,
         messages=tuple(messages),
     )

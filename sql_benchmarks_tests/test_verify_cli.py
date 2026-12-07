@@ -74,3 +74,41 @@ def test_verify_resolves_8hex_id_via_results_dir(tmp_path: Path) -> None:
     assert res.valid is True
     assert res.integrity_ok is True
     assert res.experiment_id == "face9999"
+
+
+def test_compute_seal_is_invariant_to_filesystem_dir_order_and_supports_legacy(
+    tmp_path: Path,
+) -> None:
+    """Cross-OS regression: canonical seals sort dirs (APFS/ext4/NTFS parity),
+    while legacy unsorted-dir seals still verify and still catch 1-byte tampering."""
+    import hashlib
+
+    cap = tmp_path / "abcd9999"
+    (cap / "fragments").mkdir(parents=True)
+    (cap / "data_stats").mkdir(parents=True)
+    (cap / "queries" / "dfv").mkdir(parents=True)
+    (cap / "fragments" / "f1.json").write_text('{"a": 1}\n', encoding="utf-8")
+    (cap / "data_stats" / "s1.json").write_text('{"rows": 1}\n', encoding="utf-8")
+    (cap / "queries" / "dfv" / "q1.sql").write_text("SELECT 1;\n", encoding="utf-8")
+
+    # Simulate a legacy seal written with non-alphabetical subdir order:
+    # root -> queries -> fragments -> data_stats
+    h = hashlib.sha256()
+    for rel in ("queries/dfv/q1.sql", "fragments/f1.json", "data_stats/s1.json"):
+        h.update(rel.encode("utf-8"))
+        h.update((cap / rel).read_bytes())
+    legacy_seal = h.hexdigest()
+
+    canonical_seal = compute_integrity_seal(str(cap))
+    assert legacy_seal != canonical_seal
+
+    (cap / "integrity.seal").write_text(legacy_seal, encoding="utf-8")
+    res_legacy = verify_capsule_target(str(cap))
+    assert res_legacy.valid is True
+    assert res_legacy.integrity_ok is True
+
+    # Tampering with 1 byte must STILL fail even under legacy fallback
+    (cap / "fragments" / "f1.json").write_text('{"a": 2}\n', encoding="utf-8")
+    res_tampered = verify_capsule_target(str(cap))
+    assert res_tampered.valid is False
+    assert res_tampered.integrity_ok is False
