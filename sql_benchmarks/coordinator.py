@@ -95,6 +95,7 @@ def _extract_failing_engine(captured: str) -> Optional[str]:
         return None
     prefix = matches[-1]
     return _ASSET_PREFIX_TO_ENGINE.get(prefix, prefix)
+from .utils.capsule_readme import write_capsule_readme
 from .utils.hasher import generate_experiment_hash, generate_integrity_seal
 from .utils.common import copy_suite_queries
 from .utils.semantic_auditor import SemanticAuditor
@@ -458,6 +459,11 @@ class ExperimentCoordinator:
         # source. A convenience copy; the Experiment ID hashes the full suite
         # from source independently (see utils.common.copy_suite_queries).
         copy_suite_queries(canonical_exp_folder)
+
+        # 3.45 Render the Pydantic-validated capsule README.md from the capsule's
+        # own archived config, metadata, and fragments BEFORE sealing so README.md
+        # is covered by integrity.seal.
+        write_capsule_readme(canonical_exp_folder, include_pending_seal=True)
 
         # 3.5 Seal the capsule: aggregate hash over every file in the final
         # canonical folder (the seal itself excluded). verify_capsule.py

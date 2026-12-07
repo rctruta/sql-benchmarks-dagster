@@ -86,3 +86,41 @@ def test_prompt_does_not_steer_toward_library():
     from sql_benchmarks.agent_orchestrator import _CONFIG_BUILDER_PROMPT
     assert "search_published_capsules" not in _CONFIG_BUILDER_PROMPT
     assert "published" not in _CONFIG_BUILDER_PROMPT.lower()
+
+
+def test_published_library_derives_partitions_for_non_rows_matrices(tmp_path, monkeypatch):
+    """Regression: non-`rows` multi-dim matrices (e.g. variant_write) must populate
+    `partitions` rather than returning an empty list."""
+    results = tmp_path / "results"
+    cap = results / "beef1234"
+    cap.mkdir(parents=True)
+    (cap / "integrity.seal").write_text("seal")
+    (cap / "experiment_config.yaml").write_text(
+        yaml.dump(
+            {
+                "meta": {"name": "Variant Write", "description": "Shredding sweep"},
+                "execution": {
+                    "test_suite": "variant_write",
+                    "engines": ["dfv"],
+                    "replication": 3,
+                    "matrix": {
+                        "shredding": ["unshredded", "sparse"],
+                        "dfv.compression": ["snappy", "zstd3"],
+                    },
+                },
+            }
+        )
+    )
+    monkeypatch.setattr(published_library, "RESULTS_DIR", str(results))
+    monkeypatch.setattr(published_library, "CONFIG_ARCHIVE_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setattr(published_library, "_git_tracked_capsule_ids", lambda: {"beef1234"})
+
+    (hit,) = search_published_capsules()
+    assert hit["experiment_id"] == "beef1234"
+    assert hit["partitions"] == [
+        "snappy_unshredded",
+        "snappy_sparse",
+        "zstd3_unshredded",
+        "zstd3_sparse",
+    ]
+    assert "columnar" in hit["categories"]

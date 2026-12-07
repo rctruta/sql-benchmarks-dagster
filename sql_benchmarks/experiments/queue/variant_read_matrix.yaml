@@ -1,5 +1,6 @@
 meta:
   name: "Cross-Engine Parquet Variant Read Matrix"
+  tier: "verified"
   description: >-
     Cross-engine read benchmark comparing DataFusion Variant (dfv) against
     DuckDB 1.5.3 (duckdb_1_5) and DuckDB 2.0.0 (duckdb_2_0) over the exact same

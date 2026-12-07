@@ -1,6 +1,6 @@
 [project]
 name = "sqlbenchdag"
-version = "0.3.0"
+version = "0.3.1"
 description = "A reproducible, content-addressed SQL engine benchmarking laboratory."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
@@ -142,6 +142,7 @@ sql_benchmarks = [
     # Empty-but-successful is the worst failure shape -- it looks like "no
     # data" rather than "missing file".
     "experiments/taxonomy.yaml",
+    "templates/*.j2",
 ]
 
 [tool.pytest.ini_options]
