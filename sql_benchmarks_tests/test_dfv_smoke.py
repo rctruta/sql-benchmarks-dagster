@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import List
 
 import duckdb
-import jinja2
 import pytest
 
 from sql_benchmarks.constants import SQL_DIR
@@ -206,8 +205,8 @@ def test_dfv_live_smoke_write_and_cross_engine_read_parity(tmp_path: Path) -> No
                 Path(SQL_DIR) / "variant_read" / "duckdb" / f"{q_name}.sql"
             ).read_text(encoding="utf-8")
 
-            dfv_sql = jinja2.Template(dfv_tmpl).render(bluesky_table="bluesky_read")
-            duck_sql = jinja2.Template(duck_tmpl).render(bluesky_table="bluesky_read")
+            dfv_sql = dfv_tmpl.replace("{{ bluesky_table }}", "bluesky_read")
+            duck_sql = duck_tmpl.replace("{{ bluesky_table }}", "bluesky_read")
 
             # Verify DfvEngine.run_query executes cleanly and clears output_bytes
             read_dur = dfv_read.run_query(sql=dfv_sql, partition_key="read")
