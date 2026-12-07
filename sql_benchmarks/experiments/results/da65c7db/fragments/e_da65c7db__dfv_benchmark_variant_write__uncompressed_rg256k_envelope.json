@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "timestamp": "2026-12-07T12:56:39.970753",
+    "experiment_id": "da65c7db",
+    "dagster_run_id": "05485c04-8ed8-4971-ae88-89aa686296f2",
+    "engine": "dfv",
+    "asset": "e_da65c7db__dfv_benchmark_variant_write",
+    "partition": "uncompressed_rg256k_envelope"
+  },
+  "metrics": {
+    "duration_seconds": 1.2366666666666666,
+    "durations_raw": [
+      1.547,
+      1.094,
+      1.069
+    ],
+    "replication_factor": 3,
+    "output_bytes": 320760281
+  },
+  "parameters": {
+    "dfv.compression": "uncompressed",
+    "dfv.max_row_group_size": 262144,
+    "shredding": "OPTIONS ('variant.shredding' '{\"data\": \"STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR>>\"}')"
+  }
+}
