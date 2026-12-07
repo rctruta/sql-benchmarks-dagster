@@ -126,7 +126,8 @@ def test_capsule_readme_builds_validates_and_renders_all_sections(tmp_path: Path
     assert "[`abcd1234.csv`](./abcd1234.csv)" in text
     assert "WIP — experimental Plotly charts" in text
     assert "[`integrity.seal`](./integrity.seal)" in text
-    assert "python scripts/dev/verify_capsule.py abcd1234" in text
+    assert "uvx sqlbenchdag verify path/to/abcd1234" in text
+    assert "sqlbench verify abcd1234" in text
 
 
 def test_capsule_readme_caps_summary_rows_and_omits_output_size_when_absent(tmp_path: Path) -> None:

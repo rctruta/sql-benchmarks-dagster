@@ -483,7 +483,7 @@ def build_capsule_card(
         results=results,
         max_summary_rows=max_summary_rows,
         artifacts=artifacts,
-        verify_command=f"python scripts/dev/verify_capsule.py {exp_id}",
+        verify_command=f"uvx sqlbenchdag verify path/to/{exp_id}",
     )
 
 

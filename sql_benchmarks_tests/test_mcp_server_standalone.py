@@ -29,6 +29,20 @@ def test_engines_come_from_the_filesystem():
     out = _call(server.list_engines)
     names = {e["name"] for e in out["engines"]}
     assert "duckdb" in names, names
+    assert "dfv" in names, names
+
+
+def test_mcp_exposes_published_verify_and_readme_tools():
+    pub = _call(server.list_published_capsules, "columnar")
+    ids = {c["experiment_id"] for c in pub["capsules"]}
+    assert "da65c7db" in ids, ids
+
+    ver = _call(server.verify_capsule, "da65c7db")
+    assert ver["valid"] is True and ver["integrity_ok"] is True, ver
+
+    card = _call(server.get_capsule_readme, "da65c7db")
+    assert card["source"] == "sealed"
+    assert "# Parquet Variant Write Matrix" in card["markdown"]
 
 
 def test_submit_refuses_rather_than_silently_losing_the_run():
@@ -55,6 +69,10 @@ def test_rejects_invalid_or_traversal_experiment_id_and_template_name():
         assert "error" in res_a and "Invalid experiment_id" in res_a["error"]
         res_s = _call(server.get_experiment_status, bad_id)
         assert "error" in res_s and "Invalid experiment_id" in res_s["error"]
+        res_v = _call(server.verify_capsule, bad_id)
+        assert "error" in res_v and "Invalid experiment_id" in res_v["error"]
+        res_r = _call(server.get_capsule_readme, bad_id)
+        assert "error" in res_r and "Invalid experiment_id" in res_r["error"]
 
     for bad_name in ("../../etc/passwd", "a/b", "foo?bar=1", "..", ""):
         res_t = _call(server.get_template, bad_name)

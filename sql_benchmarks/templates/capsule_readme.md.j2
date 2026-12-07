@@ -79,8 +79,12 @@
 
 ## Reproduce & Verify
 
-Verify this capsule's byte-level integrity seal (and OpenTimestamps proof, if present) without trusting the author:
+Verify this capsule's byte-level integrity seal (and OpenTimestamps proof, if present) from **any directory** without a repository checkout or virtual environment:
 
 ```bash
+# Standalone (zero install, any working directory):
 {{ card.verify_command }}
+
+# Or, if sqlbenchdag is already installed:
+sqlbench verify {{ card.experiment_id }}
 ```

@@ -122,10 +122,11 @@ async def _get(path: str, params: dict | None = None) -> dict:
 @mcp.tool()
 async def list_engines() -> dict:
     """
-    List all available database engines (postgres, duckdb, actian) and the
-    benchmark test suites each engine has SQL for.
+    List all available database engines (duckdb, duckdb_1_5, duckdb_2_0, dfv,
+    postgres, quack, actian, typedb, etc.) and the benchmark test suites each
+    engine has SQL for.
     """
-    return await _get(f"/v1/catalog/engines")
+    return await _get("/v1/catalog/engines")
 
 
 @mcp.tool()
@@ -133,15 +134,16 @@ async def list_suites(category: str, include_sql: bool = False) -> dict:
     """
     List benchmark test suites for a specific category.
     Suites include: analytical_wall, group_by, joins, null_logic, null_sentinel,
-    recursion, selectivity, tpch, acid_test.
-    
+    recursion, selectivity, tpch, acid_test, variant_write, variant_read.
+
     Args:
-        category: Required filter by category (e.g. "scaling"). Use list_categories to find valid options.
+        category: Required filter by category (e.g. "scaling", "columnar"). Use list_categories to find valid options.
         include_sql: If true, include the raw SQL per engine (can be large).
     """
     params = {"category": category}
-    if include_sql: params["include_sql"] = "true"
-    return await _get(f"/v1/catalog/suites", params)
+    if include_sql:
+        params["include_sql"] = "true"
+    return await _get("/v1/catalog/suites", params)
 
 
 @mcp.tool()
@@ -303,6 +305,45 @@ async def get_template(name: str) -> dict:
     if err := _validate_template_name(name):
         return err
     return await _get(f"/v1/catalog/templates/{name}")
+
+
+@mcp.tool()
+async def list_published_capsules(category: str | None = None) -> dict:
+    """
+    List sealed, discoverable benchmark capsules (optionally filtered by taxonomy category).
+
+    Args:
+        category: Optional taxonomy category (e.g. "columnar", "cross-engine").
+    """
+    params = {"category": category} if category else None
+    return await _get("/v1/catalog/published", params)
+
+
+@mcp.tool()
+async def verify_capsule(experiment_id: str) -> dict:
+    """
+    Verify a sealed capsule's SHA-256 integrity seal (and optional OpenTimestamps proof).
+
+    Args:
+        experiment_id: 8-character lowercase hex experiment ID.
+    """
+    if err := _validate_experiment_id(experiment_id):
+        return err
+    return await _get(f"/v1/results/{experiment_id}/verify")
+
+
+@mcp.tool()
+async def get_capsule_readme(experiment_id: str) -> dict:
+    """
+    Return a capsule's succinct Pydantic-validated README.md summary (reads the
+    sealed README.md if present, or renders it on demand for legacy capsules).
+
+    Args:
+        experiment_id: 8-character lowercase hex experiment ID.
+    """
+    if err := _validate_experiment_id(experiment_id):
+        return err
+    return await _get(f"/v1/results/{experiment_id}/readme")
 
 
 

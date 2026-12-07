@@ -4,6 +4,7 @@ import os
 import re
 import ast
 from .common import get_target_sql_dir
+from .verify import compute_integrity_seal
 
 def normalize_sql(content):
     """
@@ -101,31 +102,9 @@ def generate_experiment_hash(config_dict, root_dir):
 def generate_integrity_seal(results_dir):
     """
     Generates a SHA-256 seal for the entire results capsule: every file in
-    the capsule folder (CSV, fragments, metadata, config, dashboard), the
-    seal file itself excluded. Detects silent modification of published
+    the capsule folder (CSV, fragments, metadata, config, README, dashboard),
+    the seal file itself excluded. Detects silent modification of published
     results; it is a checksum, not a signature — code provenance is the
     Experiment ID's job, not this seal's.
     """
-    hasher = hashlib.sha256()
-    
-    # Walk results_dir and hash all files deterministically
-    for root, dirs, files in os.walk(results_dir):
-        # Sort files to ensure deterministic hashing
-        for file in sorted(files):
-            # Skip the seal and its sidecars (timestamp proof, signature):
-            # they are computed FROM the seal, so they must not feed back into it.
-            if file == "integrity.seal" or file.startswith("integrity.seal."):
-                continue
-            
-            file_path = os.path.join(root, file)
-            rel_path = os.path.relpath(file_path, results_dir)
-            
-            # Hash metadata
-            hasher.update(rel_path.encode('utf-8'))
-            
-            # Hash content
-            with open(file_path, 'rb') as f:
-                while chunk := f.read(8192):
-                    hasher.update(chunk)
-                    
-    return hasher.hexdigest()
+    return compute_integrity_seal(results_dir)
