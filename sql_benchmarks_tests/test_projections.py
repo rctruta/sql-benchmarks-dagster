@@ -296,3 +296,113 @@ def test_get_means_by_benchmark_disaggregates(three_scale_lab):
     assert abs(small["mean_duration_seconds"] - 0.010) < 1e-6
     assert small["std_duration_seconds"] > 0
     assert result["provenance"]["fragment_count"] == 6
+
+
+def test_categorical_matrix_omits_scaling_and_surfaces_output_bytes_and_engine_params(
+    tmp_path, monkeypatch
+):
+    """Factorial/categorical matrices (including tricky substrings like 'tinyint_col')
+    must mark scaling applicable=False instead of emitting bogus alphabetical ratios,
+    and must surface output_bytes, replication_count, tier, and engine_params."""
+    import yaml
+    from sql_benchmarks.api.logic.projections import (
+        _semantic_sort_key,
+        compare_two_experiments,
+    )
+
+    # Verify token-level size sorting: tiny < small < large < xlarge, and tinyint stays categorical
+    assert _semantic_sort_key("tiny") < _semantic_sort_key("small")
+    assert _semantic_sort_key("large") < _semantic_sort_key("xlarge")
+    assert _semantic_sort_key("tinyint_col")[0] == 3
+
+    results_dir = str(tmp_path / "results")
+    experiments_dir = str(tmp_path / "experiments")
+    config_archive = os.path.join(experiments_dir, "configs")
+    os.makedirs(config_archive, exist_ok=True)
+
+    def _write_write_frag(exp_id, part, dur, raw, out_bytes):
+        frag_dir = os.path.join(results_dir, exp_id, "fragments")
+        os.makedirs(frag_dir, exist_ok=True)
+        payload = {
+            "meta": {
+                "timestamp": "2026-12-07T00:00:00",
+                "experiment_id": exp_id,
+                "dagster_run_id": "run-1",
+                "engine": "dfv",
+                "asset": f"e_{exp_id}__dfv_benchmark_variant_write",
+                "partition": part,
+            },
+            "metrics": {
+                "duration_seconds": dur,
+                "replication_factor": len(raw),
+                "durations_raw": raw,
+                "output_bytes": out_bytes,
+            },
+            "parameters": {},
+        }
+        with open(os.path.join(frag_dir, f"e_{exp_id}__dfv_benchmark_variant_write__{part}.json"), "w") as fh:
+            json.dump(payload, fh)
+
+    base_id = "aaaa0001"
+    cand_id = "bbbb0002"
+    _write_write_frag(base_id, "snappy_rg64k_unshredded", 0.700, [0.69, 0.70, 0.71], 201326592)
+    _write_write_frag(base_id, "zstd3_rg64k_sparse", 1.600, [1.58, 1.60, 1.62], 114189926)
+    _write_write_frag(base_id, "tinyint_col", 1.100, [1.09, 1.10, 1.11], 120000000)
+
+    _write_write_frag(cand_id, "zstd3_rg64k_sparse", 1.640, [1.62, 1.64, 1.66], 114189926)
+
+    with open(os.path.join(results_dir, base_id, "experiment_config.yaml"), "w") as fh:
+        yaml.dump({
+            "meta": {"tier": "verified", "description": "Baseline fsync=false"},
+            "execution": {"test_suite": "variant_write", "engine_params": {"dfv": {"fsync_output": False}}},
+        }, fh)
+    with open(os.path.join(results_dir, cand_id, "experiment_config.yaml"), "w") as fh:
+        yaml.dump({
+            "meta": {"tier": "verified", "description": "Candidate fsync=true"},
+            "execution": {"test_suite": "variant_write", "engine_params": {"dfv": {"fsync_output": True}}},
+        }, fh)
+
+    monkeypatch.setattr(reader_module, "RESULTS_DIR", results_dir)
+    monkeypatch.setattr(reader_module, "EXPERIMENTS_DIR", experiments_dir)
+    monkeypatch.setattr(reader_module, "CONFIG_ARCHIVE_DIR", config_archive)
+
+    rdr = ResultReader()
+    scaling = get_scaling_factor(base_id, rdr)
+    assert scaling["applicable"] is False
+    assert scaling["axis_type"] == "categorical"
+    assert scaling["engines"]["dfv"]["adjacent_ratios"] == []
+    assert scaling["engines"]["dfv"]["overall_ratio"] is None
+
+    summary = get_experiment_summary(base_id, rdr)
+    assert summary["tier"] == "verified"
+    assert summary["engine_params"] == {"dfv": {"fsync_output": False}}
+    assert summary["scaling_applicable"] is False
+    assert "scaling " not in summary["narrative"]
+    assert "fsync_output" in summary["narrative"]
+    assert "MiB" in summary["narrative"]
+    cell = summary["means"]["zstd3_rg64k_sparse"]["dfv"]
+    assert cell["replication_count"] == 3
+    assert cell["output_bytes"] == 114189926
+
+    diff = compare_two_experiments(base_id, cand_id, rdr)
+    assert diff["baseline"]["engine_params"] == {"dfv": {"fsync_output": False}}
+    assert diff["candidate"]["engine_params"] == {"dfv": {"fsync_output": True}}
+    assert diff["overlapping_partitions"] == ["zstd3_rg64k_sparse"]
+    assert set(diff["baseline_only_partitions"]) == {"snappy_rg64k_unshredded", "tinyint_col"}
+    assert diff["candidate_only_partitions"] == []
+    row = diff["comparisons"]["zstd3_rg64k_sparse"]["dfv"]
+    assert row["delta_seconds"] == pytest.approx(0.04, abs=1e-6)
+    assert row["delta_pct"] == pytest.approx(2.5, abs=0.01)
+    assert row["output_bytes_delta"] == 0
+
+    client = TestClient(create_app())
+    resp = client.get(f"/v1/results/compare-experiments?baseline={base_id}&candidate={cand_id}")
+    assert resp.status_code == 200
+    rest_diff = resp.json()
+    rest_diff["provenance"].pop("computed_at")
+    diff["provenance"].pop("computed_at")
+    assert rest_diff == diff
+
+    # Invalid ID rejected with 400; missing ID rejected with 404
+    assert client.get(f"/v1/results/compare-experiments?baseline=../bad&candidate={cand_id}").status_code == 400
+    assert client.get(f"/v1/results/compare-experiments?baseline=deadbeef&candidate={cand_id}").status_code == 404

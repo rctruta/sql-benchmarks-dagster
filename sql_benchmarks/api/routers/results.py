@@ -11,6 +11,7 @@ from ...utils.verify import verify_capsule_target
 from ..data.reader import ResultReader
 from ..logic.comparator import compare_experiment, compare_experiment_by_partition
 from ..logic.projections import (
+    compare_two_experiments,
     get_experiment_summary,
     get_means_by_benchmark,
     get_means_by_partition,
@@ -49,6 +50,18 @@ def list_results(
     summaries.sort(key=lambda s: s.created_at or 0, reverse=True)
     page = summaries[offset: offset + limit]
     return ResultsListResponse(experiments=page, total=len(summaries))
+
+
+@router.get("/compare-experiments")
+def compare_experiments_endpoint(
+    baseline: str = Query(..., description="Baseline 8-char lowercase hex experiment ID"),
+    candidate: str = Query(..., description="Candidate 8-char lowercase hex experiment ID"),
+):
+    """Compare overlapping (partition, engine) cells across two experiments,
+    including latency deltas, speedups, output_bytes deltas, and engine_params."""
+    _validated_capsule_dir(baseline)
+    _validated_capsule_dir(candidate)
+    return compare_two_experiments(baseline, candidate, _reader)
 
 
 @router.get("/{exp_id}", response_model=ExperimentResult)

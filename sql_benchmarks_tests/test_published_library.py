@@ -124,3 +124,75 @@ def test_published_library_derives_partitions_for_non_rows_matrices(tmp_path, mo
         "zstd3_sparse",
     ]
     assert "columnar" in hit["categories"]
+
+
+def test_published_library_sorts_newest_first_and_filters_by_suite_tier_engine_tracked(
+    tmp_path, monkeypatch
+):
+    """search_published_capsules sorts newest first, exposes created_at/tier/engine_params/
+    tracked_in_git, truncates descriptions on word boundaries, and supports suite/engine/tier/
+    tracked_only filters."""
+    results = tmp_path / "results"
+    long_desc = " ".join(["Parquet Variant write benchmark"] * 20)  # >300 chars
+
+    specs = [
+        ("11111111", "variant_write", ["dfv"], "verified", {"dfv": {"fsync_output": False}}, 1700000100.0, long_desc),
+        ("22222222", "variant_write", ["dfv"], "verified", {"dfv": {"fsync_output": True}}, 1700000300.0, "Fsync\r\ndurability check"),
+        ("33333333", "analytical_wall", ["duckdb"], "exploratory", {}, 1700000200.0, "Local exploratory run"),
+    ]
+    for exp_id, suite, engines, tier, ep, ts, desc in specs:
+        d = results / exp_id
+        d.mkdir(parents=True)
+        (d / "integrity.seal").write_text("seal")
+        (d / f"metadata_{exp_id}.json").write_text(json.dumps({"timestamp": ts}))
+        (d / "experiment_config.yaml").write_text(yaml.dump({
+            "meta": {"tier": tier, "description": desc},
+            "execution": {
+                "test_suite": suite,
+                "engines": engines,
+                "engine_params": ep,
+                "replication": 3,
+                "matrix": {"rows": ["small"]},
+            },
+        }))
+
+    monkeypatch.setattr(published_library, "RESULTS_DIR", str(results))
+    monkeypatch.setattr(published_library, "CONFIG_ARCHIVE_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setattr(
+        published_library,
+        "_git_tracked_only_ids",
+        lambda: {"11111111", "22222222"},
+    )
+    monkeypatch.setattr(
+        published_library,
+        "_git_tracked_capsule_ids",
+        lambda: {"11111111", "22222222", "33333333"},
+    )
+
+    all_caps = search_published_capsules()
+    assert [c["experiment_id"] for c in all_caps] == ["22222222", "33333333", "11111111"]
+    assert all_caps[0]["created_at"].endswith("Z")
+    assert all_caps[0]["engine_params"] == {"dfv": {"fsync_output": True}}
+    assert all_caps[0]["tracked_in_git"] is True
+    assert all_caps[0]["description"] == "Fsync durability check"
+    assert all_caps[1]["tracked_in_git"] is False
+    # Clean word-boundary truncation with ellipsis (no mid-word slice)
+    assert all_caps[2]["description"].endswith("…")
+    assert len(all_caps[2]["description"]) <= 300
+    assert not all_caps[2]["description"][:-1].endswith("Par")
+
+    assert [c["experiment_id"] for c in search_published_capsules(suite="variant_write")] == [
+        "22222222",
+        "11111111",
+    ]
+    assert [c["experiment_id"] for c in search_published_capsules(engine="duckdb")] == [
+        "33333333"
+    ]
+    assert [c["experiment_id"] for c in search_published_capsules(tier="verified")] == [
+        "22222222",
+        "11111111",
+    ]
+    assert [c["experiment_id"] for c in search_published_capsules(tracked_only=True)] == [
+        "22222222",
+        "11111111",
+    ]

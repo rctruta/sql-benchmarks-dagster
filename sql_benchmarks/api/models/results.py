@@ -17,6 +17,8 @@ class FragmentMetrics(BaseModel):
     # Raw per-replication measurements; None for fragments written before
     # raw capture (or DNF sentinels, which carry an empty list).
     durations_raw: Optional[List[float]] = None
+    output_bytes: Optional[int] = None
+    dnf: bool = False
 
 
 class Fragment(BaseModel):

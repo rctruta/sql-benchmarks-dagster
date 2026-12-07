@@ -55,11 +55,15 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "search_published_capsules",
-            "description": "Search the lab's PUBLISHED experiment corpus — sealed, git-tracked capsules with verified results. Returns id, suite, engines, categories, and description per capsule; optional category filter. A published capsule's results can be read directly with get_experiment_summary and the other projections, without running anything.",
+            "description": "Search the lab's PUBLISHED experiment corpus — sealed capsules sorted newest first. Returns id, suite, tier, engines, engine_params, created_at, tracked_in_git, categories, and description per capsule; optional category, suite, engine, tier, and tracked_only filters. A published capsule's results can be read directly with get_experiment_summary and the other projections, without running anything.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "category": {"type": "string"}
+                    "category": {"type": "string"},
+                    "suite": {"type": "string"},
+                    "engine": {"type": "string"},
+                    "tier": {"type": "string"},
+                    "tracked_only": {"type": "boolean"}
                 }
             }
         }
@@ -266,8 +270,11 @@ def execute_tool(name: str, args: dict) -> str:
             return json.dumps(res.json(), indent=2)
         elif name == "search_published_capsules":
             params = {}
-            if args.get("category"):
-                params["category"] = args["category"]
+            for key in ("category", "suite", "engine", "tier"):
+                if args.get(key):
+                    params[key] = args[key]
+            if args.get("tracked_only"):
+                params["tracked_only"] = "true"
             res = client.get("/v1/catalog/published", params=params, timeout=30)
             return json.dumps(res.json(), indent=2)
         elif name == "list_categories":

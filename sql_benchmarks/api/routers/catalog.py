@@ -83,12 +83,26 @@ def get_template(name: str):
 
 
 @router.get("/published")
-def search_published(category: str | None = None):
-    """Discovery over the published (git-tracked + sealed) capsule corpus —
-    the lab's own literature. Optional taxonomy-category filter. Read a
-    hit with the existing result projections."""
+def search_published(
+    category: Optional[str] = Query(None, description="Filter by taxonomy category"),
+    suite: Optional[str] = Query(None, description="Filter by test suite name"),
+    engine: Optional[str] = Query(None, description="Filter by engine name"),
+    tier: Optional[str] = Query(None, description="Filter by experiment tier (e.g. verified)"),
+    tracked_only: bool = Query(False, description="Only return git-tracked capsules (exclude local-only runs)"),
+):
+    """Discovery over sealed capsules (sorted newest first). Optional
+    filters narrow by taxonomy category, suite, engine, tier, or git-tracked
+    provenance."""
     from ..logic.published_library import search_published_capsules
-    return {"capsules": search_published_capsules(category=category)}
+    return {
+        "capsules": search_published_capsules(
+            category=category,
+            suite=suite,
+            engine=engine,
+            tier=tier,
+            tracked_only=tracked_only,
+        )
+    }
 
 
 @router.get("/docs")
