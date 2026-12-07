@@ -64,6 +64,23 @@ _COPY_TARGET_RE = re.compile(
 _DFV_ERROR_RE = re.compile(
     r"(?m)^(Error:|DataFusion error:|Arrow error:|External error:|SQL error:|Execution error:|Plan error:)"
 )
+_DFV_ELAPSED_RE = re.compile(
+    r"(?m)^Elapsed[ \t]+([0-9]+(?:\.[0-9]+)?)[ \t]+seconds\.[ \t\r]*$"
+)
+
+
+def _parse_last_elapsed_seconds(stdout: str) -> Optional[float]:
+    """Return the final statement's ``Elapsed X.XXX seconds.`` value from ``dfv`` stdout.
+
+    ``build_script`` emits ``SET`` and ``CREATE EXTERNAL TABLE`` DDL before the
+    measured query, so the last ``Elapsed`` line isolates query execution
+    (matching ``duckdb_worker.py``, which times only ``con.sql(sql).fetchall()``
+    and excludes process startup and view/table registration).
+    """
+    matches = _DFV_ELAPSED_RE.findall(stdout)
+    if not matches:
+        return None
+    return float(matches[-1])
 
 
 def find_dfv_binary(explicit_path: Optional[str] = None) -> str:
@@ -227,7 +244,13 @@ class DfvClient:
         *,
         cold: bool,
     ) -> Optional[float]:
-        """Execute SQL in a fresh ``dfv`` process and return wall-clock seconds.
+        """Execute SQL in a fresh ``dfv`` process and return query execution seconds.
+
+        Duration is parsed from ``dfv``'s final ``Elapsed X.XXX seconds.`` line
+        (plus measured ``fsync`` delta when ``fsync_output=True``), excluding CLI
+        startup, ``SET`` statements, and ``CREATE EXTERNAL TABLE`` registration so
+        the timing boundary matches ``duckdb_worker.py``. Falls back to subprocess
+        wall-clock time if ``dfv`` stdout omits an ``Elapsed`` line.
 
         ``cold`` has no default: until verified OS page-cache eviction exists,
         ``cold=True`` raises via ``refuse_cold``.
@@ -268,10 +291,13 @@ class DfvClient:
                 capture_output=True,
                 text=True,
             )
+            t_after_proc = time.perf_counter()
             if fsync_output:
                 for target in copy_targets:
                     _fsync_file(target)
-            duration = time.perf_counter() - t0
+            t_end = time.perf_counter()
+            wall_duration = t_end - t0
+            fsync_duration = (t_end - t_after_proc) if fsync_output else 0.0
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 os.unlink(tmp_path)
@@ -291,6 +317,17 @@ class DfvClient:
                 combined_output[err_match.start() : err_match.start() + 400].strip(),
             )
             return None
+
+        query_elapsed = _parse_last_elapsed_seconds(result.stdout or "")
+        if query_elapsed is not None:
+            duration = query_elapsed + fsync_duration
+        else:
+            logger.debug(
+                "dfv stdout omitted 'Elapsed' line (partition=%s); falling back to wall time %.4fs",
+                partition_key,
+                wall_duration,
+            )
+            duration = wall_duration
 
         total_output_bytes = 0
         has_file_output = False
