@@ -47,14 +47,18 @@ class ResultReader:
             return None
 
     def get_config(self, exp_id: str) -> Optional[Dict]:
-        path = _safe_path(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml")
-        if not path:
-            return None
-        try:
-            with open(path, encoding="utf-8") as f:
-                return yaml.safe_load(f)
-        except FileNotFoundError:
-            return None
+        for path in (
+            _safe_path(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml"),
+            _safe_path(RESULTS_DIR, exp_id, "experiment_config.yaml"),
+        ):
+            if not path:
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    return yaml.safe_load(f)
+            except FileNotFoundError:
+                continue
+        return None
 
     def get_fragments(self, exp_id: str) -> List[Fragment]:
         frag_dir = _safe_path(RESULTS_DIR, exp_id, "fragments")
@@ -69,6 +73,16 @@ class ResultReader:
                 if data.get("meta", {}).get("experiment_id") != exp_id:
                     continue
                 meta = data.get("meta", {})
+                metrics = data.get("metrics", {}) or {}
+                raw_dur = metrics.get("duration_seconds")
+                duration_seconds = float(raw_dur) if raw_dur is not None else 0.0
+                raw_out_bytes = metrics.get("output_bytes")
+                output_bytes = (
+                    int(raw_out_bytes)
+                    if isinstance(raw_out_bytes, (int, float))
+                    and not isinstance(raw_out_bytes, bool)
+                    else None
+                )
                 # Extract partition from filename: asset__PARTITION.json
                 filename = os.path.splitext(os.path.basename(fpath))[0]
                 partition = filename.split("__")[-1] if "__" in filename else "default"
@@ -82,9 +96,11 @@ class ResultReader:
                         partition=partition,
                     ),
                     metrics=FragmentMetrics(
-                        duration_seconds=float(data.get("metrics", {}).get("duration_seconds", 0.0)),
-                        replication_factor=int(data.get("metrics", {}).get("replication_factor", 1)),
-                        durations_raw=data.get("metrics", {}).get("durations_raw"),
+                        duration_seconds=duration_seconds,
+                        replication_factor=int(metrics.get("replication_factor", 1)),
+                        durations_raw=metrics.get("durations_raw"),
+                        output_bytes=output_bytes,
+                        dnf=bool(metrics.get("dnf", False)),
                     ),
                     parameters=data.get("parameters", {}),
                 ))

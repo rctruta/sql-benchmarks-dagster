@@ -167,12 +167,14 @@ async def analyze_experiment(
 ) -> dict:
     """
     Analyze a completed experiment. Choose the right intent for your question.
+    To compare two experiments side-by-side (e.g. fsync=false vs true), use
+    ``compare_experiments(baseline_id, candidate_id)``.
     
     Intents:
-    - "summary": Compact digest (means + scaling + narrative). Start here.
-    - "means": Mean duration per partition/engine.
-    - "scaling": Pairwise scaling factors across partitions.
-    - "stability": Std dev, min, max, CV for reliability questions.
+    - "summary": Compact digest (tier, engine_params, means + output_bytes, scaling, narrative). Start here.
+    - "means": Mean duration, replication_count, and output_bytes (when recorded) per partition/engine.
+    - "scaling": Pairwise scaling factors across ordinal partitions (omitted for categorical matrices).
+    - "stability": Std dev, min, max, CV across raw replications for reliability questions.
     - "compare": Ranked cross-engine comparison. (Can filter by `partition`).
     - "compare_by_partition": Ranked comparison broken down per partition.
     - "raw": The full raw JSON payload (use ONLY if projections aren't enough).
@@ -308,15 +310,62 @@ async def get_template(name: str) -> dict:
 
 
 @mcp.tool()
-async def list_published_capsules(category: str | None = None) -> dict:
+async def list_published_capsules(
+    category: str | None = None,
+    suite: str | None = None,
+    engine: str | None = None,
+    tier: str | None = None,
+    tracked_only: bool = False,
+) -> dict:
     """
-    List sealed, discoverable benchmark capsules (optionally filtered by taxonomy category).
+    List sealed benchmark capsules, sorted newest first.
+
+    Returns ``experiment_id``, ``suite``, ``tier``, ``engines``, ``engine_params``,
+    ``replication``, ``partitions``, ``categories``, ``created_at`` (UTC ISO-8601),
+    ``tracked_in_git``, and ``description`` per capsule.
 
     Args:
         category: Optional taxonomy category (e.g. "columnar", "cross-engine").
+        suite: Optional test suite filter (e.g. "variant_write", "analytical_wall").
+        engine: Optional engine filter (e.g. "dfv", "duckdb").
+        tier: Optional tier filter (e.g. "verified", "exploratory").
+        tracked_only: If True, exclude local-only sealed runs and return only git-tracked capsules.
     """
-    params = {"category": category} if category else None
-    return await _get("/v1/catalog/published", params)
+    params: dict[str, str] = {}
+    if category:
+        params["category"] = category
+    if suite:
+        params["suite"] = suite
+    if engine:
+        params["engine"] = engine
+    if tier:
+        params["tier"] = tier
+    if tracked_only:
+        params["tracked_only"] = "true"
+    return await _get("/v1/catalog/published", params or None)
+
+
+@mcp.tool()
+async def compare_experiments(baseline_id: str, candidate_id: str) -> dict:
+    """
+    Compare overlapping (partition, engine) cells across two experiments
+    (e.g. fsync=false vs fsync=true, or two release builds).
+
+    Returns latency deltas, percent change, speedup, output_bytes deltas (when
+    recorded), and each experiment's ``engine_params`` and ``tier``.
+
+    Args:
+        baseline_id: 8-character lowercase hex ID of the baseline experiment.
+        candidate_id: 8-character lowercase hex ID of the candidate experiment.
+    """
+    if err := _validate_experiment_id(baseline_id):
+        return err
+    if err := _validate_experiment_id(candidate_id):
+        return err
+    return await _get(
+        "/v1/results/compare-experiments",
+        {"baseline": baseline_id, "candidate": candidate_id},
+    )
 
 
 @mcp.tool()

@@ -33,9 +33,14 @@ def test_engines_come_from_the_filesystem():
 
 
 def test_mcp_exposes_published_verify_and_readme_tools():
-    pub = _call(server.list_published_capsules, "columnar")
+    pub = _call(server.list_published_capsules, "columnar", "variant_write", "dfv", "verified", True)
     ids = {c["experiment_id"] for c in pub["capsules"]}
     assert "da65c7db" in ids, ids
+    assert "b833cf71" in ids, ids
+    first = pub["capsules"][0]
+    assert first["created_at"] and first["tier"] == "verified"
+    assert first["tracked_in_git"] is True
+    assert "engine_params" in first
 
     ver = _call(server.verify_capsule, "da65c7db")
     assert ver["valid"] is True and ver["integrity_ok"] is True, ver
@@ -43,6 +48,16 @@ def test_mcp_exposes_published_verify_and_readme_tools():
     card = _call(server.get_capsule_readme, "da65c7db")
     assert card["source"] == "sealed"
     assert "# Parquet Variant Write Matrix" in card["markdown"]
+
+    ab = _call(server.compare_experiments, "da65c7db", "b833cf71")
+    assert set(ab["overlapping_partitions"]) == {
+        "zstd3_rg64k_envelope",
+        "zstd3_rg64k_sparse",
+        "zstd3_rg64k_unshredded",
+    }
+    assert ab["baseline"]["engine_params"] == {"dfv": {"fsync_output": False}}
+    assert ab["candidate"]["engine_params"] == {"dfv": {"fsync_output": True}}
+    assert ab["comparisons"]["zstd3_rg64k_sparse"]["dfv"]["baseline_output_bytes"] > 0
 
 
 def test_submit_refuses_rather_than_silently_losing_the_run():
@@ -73,6 +88,10 @@ def test_rejects_invalid_or_traversal_experiment_id_and_template_name():
         assert "error" in res_v and "Invalid experiment_id" in res_v["error"]
         res_r = _call(server.get_capsule_readme, bad_id)
         assert "error" in res_r and "Invalid experiment_id" in res_r["error"]
+        res_c1 = _call(server.compare_experiments, bad_id, "da65c7db")
+        assert "error" in res_c1 and "Invalid experiment_id" in res_c1["error"]
+        res_c2 = _call(server.compare_experiments, "da65c7db", bad_id)
+        assert "error" in res_c2 and "Invalid experiment_id" in res_c2["error"]
 
     for bad_name in ("../../etc/passwd", "a/b", "foo?bar=1", "..", ""):
         res_t = _call(server.get_template, bad_name)
