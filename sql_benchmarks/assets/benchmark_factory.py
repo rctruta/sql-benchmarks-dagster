@@ -32,7 +32,16 @@ def _smart_cast(val):
     if isinstance(val, (int, float, bool)): return val
     return str(val)
 
-def write_benchmark_fragment(experiment_id, run_id, engine, asset_name, pk, durations, params):
+def write_benchmark_fragment(
+    experiment_id,
+    run_id,
+    engine,
+    asset_name,
+    pk,
+    durations,
+    params,
+    extra_metrics=None,
+):
     """
     Writes the atomic result fragment to disk. 
     Isolates the 'Scientific Proof' logic from the Dagster asset.
@@ -46,7 +55,18 @@ def write_benchmark_fragment(experiment_id, run_id, engine, asset_name, pk, dura
     )
     
     os.makedirs(os.path.dirname(fragment_path), exist_ok=True)
-    
+
+    metrics = {
+        "duration_seconds": statistics.mean(durations),
+        # Raw per-replication measurements: the spread under identical
+        # conditions is itself evidence (thermal drift, scheduler noise,
+        # cold-cache approximation). Mean alone hides it.
+        "durations_raw": durations,
+        "replication_factor": REPLICATION_FACTOR,
+    }
+    if extra_metrics:
+        metrics.update(extra_metrics)
+
     payload = {
         "meta": {
             "timestamp": datetime.datetime.now().isoformat(),
@@ -56,14 +76,7 @@ def write_benchmark_fragment(experiment_id, run_id, engine, asset_name, pk, dura
             "asset": asset_name,
             "partition": pk
         },
-        "metrics": {
-            "duration_seconds": statistics.mean(durations),
-            # Raw per-replication measurements: the spread under identical
-            # conditions is itself evidence (thermal drift, scheduler noise,
-            # cold-cache approximation). Mean alone hides it.
-            "durations_raw": durations,
-            "replication_factor": REPLICATION_FACTOR
-        },
+        "metrics": metrics,
         "parameters": params # The "Jagged" Context
     }
     
@@ -79,9 +92,9 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
     asset_scoped_name = get_scoped_asset_name(asset_base_name, EXP_ID)
     tags = {}
 
-    # Single-Lane Limit for engines with exclusive infrastructure:
-    # postgres restarts a shared Docker container; quack variants bind fixed ports.
-    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport"):
+    # Single-Lane Limit for engines with exclusive infrastructure or full-CPU
+    # multi-threaded execution (dfv uses all target_partitions cores per run).
+    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "dfv"):
         # postgres_transport shares the one Postgres container (restarted for
         # cold cache), so it must run single-lane like the other exclusive engines.
         tags["dagster/concurrency_key"] = f"{engine}_exclusive"
@@ -164,6 +177,9 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
 
         # 4. Write Fragment (The Isolated Call)
         experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
+        extra_metrics = (
+            db.get_last_run_metrics(pk) if hasattr(db, "get_last_run_metrics") else None
+        )
 
         write_benchmark_fragment(
             experiment_id=experiment_id,
@@ -173,6 +189,7 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
             pk=pk,
             durations=durations,
             params=dims,
+            extra_metrics=extra_metrics,
         )
 
         meta = {
@@ -183,6 +200,8 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
             **{k: _smart_cast(v) for k, v in static_meta.items()},
             **{f"dim_{k}": _smart_cast(v) for k, v in dims.items()},
         }
+        if extra_metrics and "output_bytes" in extra_metrics:
+            meta["output_bytes"] = MetadataValue.int(int(extra_metrics["output_bytes"]))
         return MaterializeResult(metadata=meta)
 
     return _benchmark

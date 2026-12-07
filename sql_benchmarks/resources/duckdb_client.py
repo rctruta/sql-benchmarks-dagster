@@ -101,11 +101,21 @@ class DuckDBClient:
             _INITIALIZED_DB_FILES.add(db_path)
 
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
+        external_parquet = bool((table_def or {}).get("external_parquet", False))
         with duckdb.connect(db_path, read_only=False) as con:
-            con.execute(
-                f"CREATE OR REPLACE TABLE {target_table_name} AS SELECT * FROM read_parquet(?)",  # noqa: S608  # validated by _assert_safe_identifier
-                [filepath],
-            )
+            if external_parquet:
+                # Zero-copy Parquet scan: preserves external Parquet encoding,
+                # row-group sizing, and Variant shredding layout for apples-to-apples
+                # cross-engine Parquet benchmarks (e.g. dfv vs duckdb_1_5/duckdb_2_0).
+                escaped_path = filepath.replace("'", "''")
+                con.execute(
+                    f"CREATE OR REPLACE VIEW {target_table_name} AS SELECT * FROM read_parquet('{escaped_path}')"  # noqa: S608  # validated by _assert_safe_identifier and realpath
+                )
+            else:
+                con.execute(
+                    f"CREATE OR REPLACE TABLE {target_table_name} AS SELECT * FROM read_parquet(?)",  # noqa: S608  # validated by _assert_safe_identifier
+                    [filepath],
+                )
              
     def run_query(self,
                   sql: str,

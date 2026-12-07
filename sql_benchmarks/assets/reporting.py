@@ -78,6 +78,8 @@ def parse_fragments_to_records(experiment_id):
                 "Rows": int(params["rows"]) if "rows" in params else None,
                 "Selectivity": float(params.get("derived_selectivity", 0.0) or 0.0)
             }
+            if metrics.get("output_bytes") is not None:
+                row["Output_Bytes"] = int(metrics["output_bytes"])
             # Note: the old 'System' column (engine + disk_type label) was
             # removed as a duplicate of 'Engine'; disk_type survives as its
             # own column via the parameter merge below.
@@ -173,9 +175,16 @@ def performance_dashboard(context: AssetExecutionContext):
 
     # 4. RENDER (Visualization - Matrix Explorer)
     figures_html = []
+    plotlyjs_included = False
+
+    def _append_figure(fig):
+        nonlocal plotlyjs_included
+        include_js = "cdn" if not plotlyjs_included else False
+        figures_html.append(fig.to_html(full_html=False, include_plotlyjs=include_js))
+        plotlyjs_included = True
     
     # Identify Matrix Parameters (numeric columns that aren't fixed labels)
-    excluded_cols = {"Asset", "Partition", "Duration", "Duration_Min", "Duration_Max", "Engine"}
+    excluded_cols = {"Asset", "Partition", "Duration", "Duration_Min", "Duration_Max", "Output_Bytes", "Engine"}
     matrix_params = [c for c in pldf.columns if c not in excluded_cols and pd.api.types.is_numeric_dtype(pldf[c])]
     
     context.log.info(f"Matrix Params Detected: {matrix_params}")
@@ -201,7 +210,7 @@ def performance_dashboard(context: AssetExecutionContext):
                 markers=True,
                 title="<b>Global Comparison</b>: Engine Scaling (Rows vs Duration)"
             )
-             figures_html.append(fig_compare.to_html(full_html=False, include_plotlyjs='cdn'))
+             _append_figure(fig_compare)
     except Exception as e:
          context.log.warning(f"Global Plot Error: {e}")
 
@@ -323,7 +332,7 @@ def performance_dashboard(context: AssetExecutionContext):
                     title=title,
                     labels={x_axis: x_axis, "Duration": "Duration (s)", "_Series_": " / ".join(series_params)}
                 )
-                figures_html.append(fig.to_html(full_html=False, include_plotlyjs=False))
+                _append_figure(fig)
             except Exception as e:
                 context.log.warning(f"Dynamic Plot Error ({system}): {e}")
 
@@ -344,7 +353,7 @@ def performance_dashboard(context: AssetExecutionContext):
                  title="<b>3D Landscape</b>: Rows x Nulls x Duration",
                  height=800
              )
-             figures_html.append(fig_3d.to_html(full_html=False, include_plotlyjs=False))
+             _append_figure(fig_3d)
          except Exception as e:
              context.log.warning(f"3D Plot Error: {e}")
 
@@ -356,11 +365,28 @@ def performance_dashboard(context: AssetExecutionContext):
     
     html_path = os.path.join(exp_dir, f"{EXP_ID}.html")
     csv_path = os.path.join(exp_dir, f"{EXP_ID}.csv")
-    
+
+    summary_df = df.to_pandas().sort_values(
+        by=[c for c in ("Engine", "Asset", "Partition") if c in df.columns]
+    )
+    summary_table_html = summary_df.to_html(index=False, border=1, float_format="%.4f")
+
     with open(html_path, "w") as f:
+        f.write("<!DOCTYPE html><html><head><meta charset='utf-8'>")
+        f.write(
+            "<style>body{font-family:system-ui,sans-serif;margin:24px;}"
+            "table{border-collapse:collapse;font-size:13px;margin:16px 0;}"
+            "th,td{padding:6px 10px;border:1px solid #d0d7de;text-align:left;max-width:360px;overflow-wrap:anywhere;}"
+            "th{background:#f6f8fa;}</style></head><body>"
+        )
         f.write(f"<h1>Benchmark: {EXP_ID}</h1>")
         f.write(f"<p>Generated at: {pd.Timestamp.now()}</p><hr>")
-        f.write("<br><hr><br>".join(figures_html))
+        f.write("<h2>Summary Table</h2>")
+        f.write(summary_table_html)
+        if figures_html:
+            f.write("<hr>")
+            f.write("<br><hr><br>".join(figures_html))
+        f.write("</body></html>")
 
     # -------------------------------------------------------------------------
     # 5. WRITE CSV

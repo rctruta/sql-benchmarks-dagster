@@ -45,25 +45,47 @@ def make_quality_asset(table_name):
         if not os.path.exists(parquet_path):
             raise FileNotFoundError(f"Staging file not found: {parquet_path}")
 
-        # Read Data
-        df = pl.read_parquet(parquet_path)
-        row_count = df.height
-        
-        stats = {
-            "rows": row_count,
-            "columns": {}
-        }
-        
-        # Compute Stats
-        for col in df.columns:
-            null_count = df[col].null_count()
-            col_stats = {
-                "null_count": null_count,
-                "null_percent": null_count / row_count if row_count > 0 else 0,
-                "cardinality": df[col].n_unique(),
-                "dtype": str(df[col].dtype)
+        # Read Data (fall back to PyArrow footer metadata for Parquet LogicalTypes
+        # like Parquet Variant that Polars cannot decode directly).
+        try:
+            df = pl.read_parquet(parquet_path)
+            row_count = df.height
+            stats = {
+                "rows": row_count,
+                "columns": {},
             }
-            stats["columns"][col] = col_stats
+            for col in df.columns:
+                null_count = df[col].null_count()
+                col_stats = {
+                    "null_count": null_count,
+                    "null_percent": null_count / row_count if row_count > 0 else 0,
+                    "cardinality": df[col].n_unique(),
+                    "dtype": str(df[col].dtype),
+                }
+                stats["columns"][col] = col_stats
+        except pl.exceptions.ComputeError as exc:
+            if "LogicalType" not in str(exc) and "variant" not in str(exc).lower():
+                raise
+            import pyarrow.parquet as pq
+
+            pf = pq.ParquetFile(parquet_path)
+            row_count = pf.metadata.num_rows
+            stats = {
+                "rows": row_count,
+                "profile_backend": "pyarrow_footer_metadata",
+                "row_groups": pf.metadata.num_row_groups,
+                "file_size_bytes": os.path.getsize(parquet_path),
+                "columns": {
+                    field.name: {
+                        "dtype": str(field.type),
+                        "metadata": {
+                            k.decode("utf-8", errors="replace"): v.decode("utf-8", errors="replace")
+                            for k, v in (field.metadata or {}).items()
+                        },
+                    }
+                    for field in pf.schema_arrow
+                },
+            }
             
         if row_count == 0:
              raise ValueError(f"Table {table_name} is empty!")
