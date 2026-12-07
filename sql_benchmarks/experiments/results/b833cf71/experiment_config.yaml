@@ -1,0 +1,42 @@
+# experiment_id: b833cf71  (run conditions: metadata_b833cf71.json)
+meta:
+  name: "Parquet Variant Write Durability Spot-Check (fsync=true)"
+  tier: "verified"
+  description: >-
+    3-cell NVMe durability verification for dfv Parquet Variant writes with
+    fsync_output=true across unshredded, 5-field envelope, and 7-field sparse
+    shredding on zstd(3) + rg64k (1M Bluesky rows, replication=3). Pairs with
+    variant_write_matrix.yaml to quantify OS page-cache vs. flushed-to-disk
+    write latency (~15 seconds total).
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader"
+  tables:
+    bluesky: {}
+  paths:
+    bluesky: "${DFV_VARIANT_INPUT}"
+
+definitions:
+  shredding:
+    unshredded: ""
+    envelope: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR>>"}')
+    sparse: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR, record STRUCT<\"createdAt\" VARCHAR, text VARCHAR>>>"}')
+  dfv.compression:
+    zstd3: "zstd(3)"
+  dfv.max_row_group_size:
+    rg64k: 65536
+
+execution:
+  test_suite: "variant_write"
+  replication: 3
+  engines:
+    - "dfv"
+  engine_params:
+    dfv:
+      fsync_output: true
+  matrix:
+    shredding: ["unshredded", "envelope", "sparse"]
+    dfv.compression: ["zstd3"]
+    dfv.max_row_group_size: ["rg64k"]

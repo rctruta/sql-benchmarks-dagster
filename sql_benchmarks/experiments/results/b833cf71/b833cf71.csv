@@ -1,0 +1,4 @@
+Asset,Partition,Duration,Duration_Min,Duration_Max,DNF,Engine,Rows,Selectivity,Output_Bytes,dfv.compression,dfv.max_row_group_size,shredding
+e_b833cf71__dfv_benchmark_variant_write,zstd3_rg64k_sparse,1.7384593468656142,1.6611442907378078,1.856102416612208,false,dfv,,0.0,114112174,zstd(3),65536,"OPTIONS ('variant.shredding' '{""data"": ""STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR, record STRUCT<\""createdAt\"" VARCHAR, text VARCHAR>>>""}')"
+e_b833cf71__dfv_benchmark_variant_write,zstd3_rg64k_unshredded,1.196106083850066,1.1551159170642495,1.2600907927751541,false,dfv,,0.0,127834595,zstd(3),65536,""
+e_b833cf71__dfv_benchmark_variant_write,zstd3_rg64k_envelope,1.7437955272520582,1.688114249996841,1.802145124271512,false,dfv,,0.0,121582042,zstd(3),65536,"OPTIONS ('variant.shredding' '{""data"": ""STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR>>""}')"
