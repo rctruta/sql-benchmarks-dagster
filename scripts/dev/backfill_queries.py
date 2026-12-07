@@ -30,10 +30,15 @@ def backfill(exp_id: str) -> None:
         return
     n = copy_suite_queries(capsule)
     seal_path = os.path.join(capsule, "integrity.seal")
-    resealed = os.path.exists(seal_path)
-    if resealed:
-        with open(seal_path, "w") as f:
+    resealed = False
+    try:
+        with open(seal_path, "r+", encoding="utf-8") as f:
+            f.seek(0)
             f.write(generate_integrity_seal(capsule))
+            f.truncate()
+        resealed = True
+    except FileNotFoundError:
+        resealed = False
     print(f"{exp_id}: {n} query file(s) embedded; resealed={resealed}")
 
 

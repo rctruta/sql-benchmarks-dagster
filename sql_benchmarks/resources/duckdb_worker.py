@@ -47,16 +47,12 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
 
     os.makedirs(os.path.dirname(args.db_path), exist_ok=True)
     with duckdb.connect(args.db_path, read_only=False) as con:
+        rel = con.read_parquet(filepath)
         if getattr(args, "external_parquet", False):
-            escaped_path = filepath.replace("'", "''")
-            con.execute(
-                f"CREATE OR REPLACE VIEW {args.table_name} AS SELECT * FROM read_parquet('{escaped_path}')"  # noqa: S608  # validated by _assert_safe_identifier and realpath
-            )
+            rel.to_view(args.table_name, replace=True)
         else:
-            con.execute(
-                f"CREATE OR REPLACE TABLE {args.table_name} AS SELECT * FROM read_parquet(?)",  # noqa: S608  # validated by _assert_safe_identifier
-                [filepath],
-            )
+            con.sql(f"DROP TABLE IF EXISTS {args.table_name}")
+            rel.to_table(args.table_name)
 
     output = {
         "status": "ok",

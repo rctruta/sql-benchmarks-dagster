@@ -58,26 +58,25 @@ def _capsule_meta(exp_id: str) -> dict:
         os.path.join(RESULTS_DIR, exp_id, "experiment_config.yaml"),
         os.path.join(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml"),
     ):
-        if os.path.exists(path):
-            try:
-                with open(path) as f:
-                    cfg = yaml.safe_load(f) or {}
-                execution = cfg.get("execution") or {}
-                meta = cfg.get("meta") or {}
-                matrix = execution.get("matrix", {})
-                partitions = matrix.get("rows", [])
-                if not isinstance(partitions, list):
-                    partitions = [partitions]
-                return {
-                    "suite": execution.get("test_suite"),
-                    "engines": execution.get("engines") or [],
-                    "replication": execution.get("replication", 5),
-                    "partitions": partitions,
-                    "description": (str(meta.get("description") or meta.get("name") or "")
-                                    .strip()[:300]),
-                }
-            except (yaml.YAMLError, OSError):
-                continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                cfg = yaml.safe_load(f) or {}
+            execution = cfg.get("execution") or {}
+            meta = cfg.get("meta") or {}
+            matrix = execution.get("matrix", {})
+            partitions = matrix.get("rows", [])
+            if not isinstance(partitions, list):
+                partitions = [partitions]
+            return {
+                "suite": execution.get("test_suite"),
+                "engines": execution.get("engines") or [],
+                "replication": execution.get("replication", 5),
+                "partitions": partitions,
+                "description": (str(meta.get("description") or meta.get("name") or "")
+                                .strip()[:300]),
+            }
+        except (yaml.YAMLError, OSError):
+            continue
     return {"suite": None, "engines": [], "replication": 5, "partitions": [], "description": ""}
 
 

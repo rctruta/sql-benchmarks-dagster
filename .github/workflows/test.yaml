@@ -9,71 +9,69 @@ on:
     - cron: "0 7 * * 1"  # Weekly Monday 07:00 UTC CVE & posture refresh
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    
+      contents: read
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Set up Python 3.11
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-      with:
-        python-version: "3.11"
+      - name: Set up Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
 
-    - name: Set up uv
-      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
 
-    - name: Install Dependencies (uv.lock)
-      run: uv sync --frozen --extra dev
+      - name: Install Dependencies (uv.lock)
+        run: uv sync --frozen --extra dev
 
-    - name: SAST Security Lint (Ruff)
-      run: uvx ruff check .
+      - name: SAST Security Lint (Ruff)
+        run: uvx ruff check .
 
-    - name: Dependency Vulnerability Audit
-      run: uv run --with pip-audit pip-audit
+      - name: Dependency Vulnerability Audit
+        run: uv run --with pip-audit pip-audit
 
-    - name: Security Gate (ai-sec-gate L4)
-      run: |
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        uvx pre-commit install
-        uvx ai-sec-gate check . --prove --with-deps-audit --min-level 4 --badge /tmp/sec-posture.json
+      - name: Check Dependency Drift
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          # Fail loudly if any imported or runtime-loaded package isn't declared —
+          # how the ADBC drivers once went undeclared and broke reproducibility.
+          uv run python scripts/dev/check_deps.py
 
-    - name: Publish live security posture badge to badges branch
-      if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-      run: |
-        [ -f /tmp/sec-posture.json ] || exit 0
-        REMOTE_URL="$(git config --get remote.origin.url)"
-        AUTH_HEADER="$(git config --get http.https://github.com/.extraheader || true)"
-        BADGE_TMP="$(mktemp -d)"
-        cp /tmp/sec-posture.json "$BADGE_TMP/sec-posture.json"
-        git -C "$BADGE_TMP" init -q -b badges
-        git -C "$BADGE_TMP" config user.name "github-actions[bot]"
-        git -C "$BADGE_TMP" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        [ -n "$AUTH_HEADER" ] && git -C "$BADGE_TMP" config http.https://github.com/.extraheader "$AUTH_HEADER"
-        git -C "$BADGE_TMP" add sec-posture.json
-        git -C "$BADGE_TMP" commit -q -m "chore: update live security posture badge"
-        git -C "$BADGE_TMP" push -f "$REMOTE_URL" badges:refs/heads/badges
-        rm -rf "$BADGE_TMP"
+      - name: Run Full Test Suite
+        env:
+          # This makes 'sql_benchmarks' importable without 'pip install -e .'
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          # The runner has Docker, so the Postgres/Quack tests run for real here —
+          # CI runs the FULL suite for maximum coverage. The `integration`/`e2e`
+          # markers keep the local pre-push loop fast (`-m "not integration and not e2e"`).
+          uv run pytest sql_benchmarks_tests/ -v
 
-    - name: Check Dependency Drift
-      env:
-        PYTHONPATH: ${{ github.workspace }}
-      run: |
-        # Fail loudly if any imported or runtime-loaded package isn't declared —
-        # how the ADBC drivers once went undeclared and broke reproducibility.
-        uv run python scripts/dev/check_deps.py
+  security:  # central reusable gates + auto-detected CodeQL (actions, python, js/ts)
+    uses: rctruta/ai-agent-utils/.github/workflows/reusable-security.yml@37845c8cab54875fb48732e8c66611a917bd4648
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    with:
+      with-deps-audit: true
 
-    - name: Run Full Test Suite
-      env:
-        # This makes 'sql_benchmarks' importable without 'pip install -e .'
-        PYTHONPATH: ${{ github.workspace }}
-      run: |
-        # The runner has Docker, so the Postgres/Quack tests run for real here —
-        # CI runs the FULL suite for maximum coverage. The `integration`/`e2e`
-        # markers keep the local pre-push loop fast (`-m "not integration and not e2e"`).
-        uv run pytest sql_benchmarks_tests/ -v
+  publish-badge:  # isolated main-only live versioned badge publisher
+    needs: [test, security]
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    uses: rctruta/ai-agent-utils/.github/workflows/reusable-publish-badge.yml@37845c8cab54875fb48732e8c66611a917bd4648
+    permissions:
+      contents: write

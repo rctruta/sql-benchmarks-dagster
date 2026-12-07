@@ -83,7 +83,7 @@ def get_tables_used_in_sql(sql_path, valid_tables_set):
     with open(sql_path, "r") as f:
         raw_template = f.read()
 
-    env = jinja2.Environment()  # noqa: S701  # AST-only SQL parsing; never renders HTML
+    env = jinja2.Environment(autoescape=True)
     try:
         ast = env.parse(raw_template)
         required_vars = jinja2.meta.find_undeclared_variables(ast)
@@ -231,10 +231,11 @@ def copy_suite_queries(capsule_dir: str) -> int:
     reader's convenience copy, NOT a hash input. The Experiment ID hashes the
     full suite from source, independently of the capsule. Returns file count."""
     cfg_path = os.path.join(capsule_dir, "experiment_config.yaml")
-    if not os.path.exists(cfg_path):
+    try:
+        with open(cfg_path, encoding="utf-8") as f:
+            config = yaml.safe_load(f) or {}
+    except FileNotFoundError:
         return 0
-    with open(cfg_path) as f:
-        config = yaml.safe_load(f) or {}
     execution = config.get("execution", {})
     if not execution.get("test_suite"):
         return 0

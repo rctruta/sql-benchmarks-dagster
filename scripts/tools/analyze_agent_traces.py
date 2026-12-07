@@ -35,15 +35,16 @@ def _specialist_tokens(run_id: str, runs_dir: str) -> int:
     """Sum prompt+completion tokens of one specialist's trace (0 if the
     trace file isn't present alongside the orchestrator's)."""
     path = os.path.join(runs_dir, f"{run_id}.jsonl")
-    if not os.path.exists(path):
-        return 0
     total = 0
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            e = json.loads(line)
-            if e.get("event") == "model_response" and e.get("usage"):
-                total += (e["usage"].get("prompt_tokens") or 0) + \
-                         (e["usage"].get("completion_tokens") or 0)
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                e = json.loads(line)
+                if e.get("event") == "model_response" and e.get("usage"):
+                    total += (e["usage"].get("prompt_tokens") or 0) + \
+                             (e["usage"].get("completion_tokens") or 0)
+    except FileNotFoundError:
+        return 0
     return total
 
 

@@ -153,10 +153,11 @@ class DfvClient:
 
     def _load_manifest(self, partition_key: str) -> Dict[str, str]:
         path = self._manifest_path(partition_key)
-        if not os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except FileNotFoundError:
             return {}
-        with open(path, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
         if not isinstance(data, dict):
             raise ValueError(f"Corrupt dfv table manifest: {path}")
         return {str(k): str(v) for k, v in data.items()}

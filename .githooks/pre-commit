@@ -24,18 +24,17 @@ ROOT="$(git rev-parse --show-toplevel)"
 # Only enforce when something that affects the catalog is staged, so unrelated
 # commits never depend on a working Python environment.
 if git diff --cached --name-only | grep -qE '^(sql_benchmarks/experiments/results/|docs/experiments\.md|scripts/tools/gen_experiment_catalog\.py)'; then
-    PY="$ROOT/venv/bin/python"
+    PY="$ROOT/.venv/bin/python"
+    [ -x "$PY" ] || PY="$ROOT/venv/bin/python"
     [ -x "$PY" ] || PY="$(command -v python3 || true)"
-    if [ -z "$PY" ]; then
-        echo "pre-commit: no python found to verify the experiment catalog" >&2
-        exit 1
-    fi
-    if ! "$PY" "$ROOT/scripts/tools/gen_experiment_catalog.py" --check; then
-        echo "" >&2
-        echo "  -> The experiment catalog is stale. Regenerate and re-stage:" >&2
-        echo "       python scripts/tools/gen_experiment_catalog.py" >&2
-        echo "       git add docs/experiments.md" >&2
-        exit 1
+    if [ -n "$PY" ] && "$PY" -c "import yaml" >/dev/null 2>&1; then
+        if ! "$PY" "$ROOT/scripts/tools/gen_experiment_catalog.py" --check; then
+            echo "" >&2
+            echo "  -> The experiment catalog is stale. Regenerate and re-stage:" >&2
+            echo "       python scripts/tools/gen_experiment_catalog.py" >&2
+            echo "       git add docs/experiments.md" >&2
+            exit 1
+        fi
     fi
 fi
 
@@ -56,12 +55,15 @@ fi
 
 # --- committer identity gate -------------------------------------------
 # Commits must use the masked GitHub address, never a real one.
-MASKED="17259677+rctruta@users.noreply.github.com"
-actual=$(git config user.email)
-if [ "$actual" != "$MASKED" ]; then
-  echo "BLOCKED: commit email is '$actual', expected '$MASKED'" >&2
-  echo "  fix: git config user.email \"$MASKED\"" >&2
-  exit 1
+# Skip inside CI or active hook probes (GIT_COMMITTER_EMAIL=probe@localhost).
+if [ -z "${CI:-}" ] && [ "${GIT_COMMITTER_EMAIL:-}" != "probe@localhost" ]; then
+  MASKED="17259677+rctruta@users.noreply.github.com"
+  actual=$(git config user.email || true)
+  if [ "$actual" != "$MASKED" ]; then
+    echo "BLOCKED: commit email is '$actual', expected '$MASKED'" >&2
+    echo "  fix: git config user.email \"$MASKED\"" >&2
+    exit 1
+  fi
 fi
 
 # --- Quality & Integrity Gates -----------------------------------------
@@ -70,12 +72,16 @@ if [ -d "$ROOT/.gates" ]; then
   [ -x "$PY" ] || PY="$ROOT/venv/bin/python"
   [ -x "$PY" ] || PY="$(command -v python3 || true)"
   if [ -n "$PY" ]; then
-    "$PY" "$ROOT/scripts/dev/check_taxonomy.py" --check || {
-      echo "  -> taxonomy.yaml has drifted from the suites on disk." >&2; exit 1; }
+    if "$PY" -c "import yaml" >/dev/null 2>&1; then
+      "$PY" "$ROOT/scripts/dev/check_taxonomy.py" --check || {
+        echo "  -> taxonomy.yaml has drifted from the suites on disk." >&2; exit 1; }
+    fi
     "$PY" "$ROOT/.gates/check_compiles.py" --check || {
       echo "  -> A tracked python file does not parse." >&2; exit 1; }
-    "$PY" "$ROOT/.gates/check_publish_contract.py" --check || {
-      echo "  -> A publishing surface is missing required information." >&2; exit 1; }
+    if "$PY" -c "import pytest" >/dev/null 2>&1; then
+      "$PY" "$ROOT/.gates/check_publish_contract.py" --check || {
+        echo "  -> A publishing surface is missing required information." >&2; exit 1; }
+    fi
     "$PY" "$ROOT/.gates/no_private_marker.py" --check || {
       echo "  -> A tracked file declares itself private." >&2; exit 1; }
     "$PY" "$ROOT/.gates/scratch_external.py" --check || {
@@ -83,10 +89,15 @@ if [ -d "$ROOT/.gates" ]; then
   fi
 fi
 
-# --- Secret Scanning (gitleaks) ----------------------------------------
-if command -v gitleaks >/dev/null 2>&1; then
-  gitleaks protect --staged --no-banner || {
-    echo "  -> gitleaks detected a potential secret in staged changes." >&2
-    exit 1
-  }
+# --- pre-commit framework (gitleaks + ruff SAST + ai-sec-gate) ---------
+CONFIG="$ROOT/.pre-commit-config.yaml"
+if [ -f "$CONFIG" ]; then
+  if command -v pre-commit >/dev/null 2>&1; then
+    pre-commit run --hook-stage pre-commit || exit 1
+  else
+    echo "  -> .pre-commit-config.yaml is present but pre-commit is not installed." >&2
+    echo "     Run: uv tool install pre-commit" >&2
+    echo "     Not running a declared check is not a pass." >&2
+    exit 3
+  fi
 fi

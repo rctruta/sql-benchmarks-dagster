@@ -34,10 +34,12 @@ def requires_python():
     """The project's declared minimum, if it has one."""
     for name in ("pyproject.toml", "setup.cfg"):
         p = os.path.join(ROOT, name)
-        if not os.path.isfile(p):
+        try:
+            with open(p, encoding="utf-8", errors="ignore") as f:
+                text = f.read()
+        except (FileNotFoundError, IsADirectoryError):
             continue
-        m = re.search(r'requires[-_]python\s*=\s*"([^"]+)"',
-                      open(p, encoding="utf-8", errors="ignore").read())
+        m = re.search(r'requires[-_]python\s*=\s*"([^"]+)"', text)
         if m:
             return m.group(1)
     return None

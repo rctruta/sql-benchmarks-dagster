@@ -34,11 +34,7 @@ def main():
     if not os.path.exists(full_results):
         print(f"[ERROR] Capsule {exp_id} not found at {results_dir}")
         sys.exit(1)
-        
-    if not os.path.exists(full_config):
-        print(f"[ERROR] Config not found at {config_file}")
-        sys.exit(1)
-        
+
     # 2. Safety Check (Working tree clean)
     status = run_cmd(["git", "status", "--porcelain=v1"]).stdout
     # Count only modified/staged files, ignore '??' (untracked)
@@ -47,14 +43,18 @@ def main():
         print("[ERROR] Git working tree has modified tracked files. Commit or stash them first.")
         print(status)
         sys.exit(1)
-        
+
     # 3. Read Tier
-    with open(full_config, "r") as f:
-        # Ignore the first line if it's the # experiment_id header injected by coordinator
-        content = f.read()
-        if content.startswith("#"):
-            content = content.split("\n", 1)[1]
-        cfg = yaml.safe_load(content) or {}
+    try:
+        with open(full_config, "r", encoding="utf-8") as f:
+            # Ignore the first line if it's the # experiment_id header injected by coordinator
+            content = f.read()
+    except FileNotFoundError:
+        print(f"[ERROR] Config not found at {config_file}")
+        sys.exit(1)
+    if content.startswith("#"):
+        content = content.split("\n", 1)[1]
+    cfg = yaml.safe_load(content) or {}
         
     tier = str((cfg.get("meta") or {}).get("tier", "")).strip().strip("'\"")
     

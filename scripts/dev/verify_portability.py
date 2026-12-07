@@ -2,7 +2,7 @@
 import os
 import sys
 import subprocess
-import importlib
+import importlib.util
 from datetime import datetime
 
 def check_python_version():
@@ -20,10 +20,9 @@ def check_dependencies():
     required = ["dagster", "polars", "duckdb", "docker", "psutil", "yaml"]
     missing = []
     for lib in required:
-        try:
-            importlib.import_module(lib if lib != "yaml" else "yaml")
+        if importlib.util.find_spec(lib) is not None:
             print(f"      {lib} is installed.")
-        except ImportError:
+        else:
             missing.append(lib)
     
     if missing:

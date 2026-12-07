@@ -82,7 +82,11 @@ class MalloyClient:
         line = MODEL_TEMPLATE.format(table=target_table_name,
                                      parquet=parquet_name)
         model_path = os.path.join(self.store.root, model_name)
-        existing = open(model_path).read() if os.path.exists(model_path) else ""
+        try:
+            with open(model_path, "r", encoding="utf-8") as fh:
+                existing = fh.read()
+        except FileNotFoundError:
+            existing = ""
         if line not in existing:
             content = (existing or MODEL_HEADER) + line
             self.store.put_text(content, model_name)
@@ -91,17 +95,26 @@ class MalloyClient:
 
     # --- cold start -------------------------------------------------------
 
+    def _malloy_request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        from urllib.parse import urlparse
+
+        url = f"http://localhost:{self.port}{path}"
+        parsed = urlparse(url)
+        allowed_hosts = ("localhost", "127.0.0.1")
+        if parsed.scheme != "http" or parsed.hostname not in allowed_hosts:
+            raise ValueError(f"Disallowed Malloy Publisher URL: {url!r}")
+        return httpx.request(method, url, **kwargs)
+
     def restart_server(self) -> None:
         subprocess.run(["docker", "restart", self.container],
                        check=True, capture_output=True)
         self._wait_ready()
 
     def _wait_ready(self) -> None:
-        url = f"http://localhost:{self.port}/api/v0/environments"
         deadline = time.monotonic() + self.ready_timeout_s
         while time.monotonic() < deadline:
             try:
-                r = httpx.get(url, timeout=2)
+                r = self._malloy_request("GET", "/api/v0/environments", timeout=2)
                 if r.status_code == 200:
                     return
             except Exception:
@@ -123,11 +136,11 @@ class MalloyClient:
         self.restart_server()
 
         model = self._model_name(partition_key)
-        url = (f"http://localhost:{self.port}/api/v0/environments/"
-               f"{self.environment}/packages/{self.package}/models/{model}/query")
+        path = (f"/api/v0/environments/"
+                f"{self.environment}/packages/{self.package}/models/{model}/query")
 
         start = time.perf_counter()
-        r = httpx.post(url, json={"query": malloy_query}, timeout=600)
+        r = self._malloy_request("POST", path, json={"query": malloy_query}, timeout=600)
         body = r.content
         status = r.status_code
         duration = time.perf_counter() - start
@@ -145,9 +158,9 @@ class MalloyClient:
         """Execute and return result rows (for the equivalence gate, not timing)."""
         self._wait_ready()
         model = self._model_name(partition_key)
-        url = (f"http://localhost:{self.port}/api/v0/environments/"
-               f"{self.environment}/packages/{self.package}/models/{model}/query")
-        r = httpx.post(url, json={"query": malloy_query}, timeout=600)
+        path = (f"/api/v0/environments/"
+                f"{self.environment}/packages/{self.package}/models/{model}/query")
+        r = self._malloy_request("POST", path, json={"query": malloy_query}, timeout=600)
         r.raise_for_status()
         parsed = r.json()
         result = json.loads(parsed["result"])

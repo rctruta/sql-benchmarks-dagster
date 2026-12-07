@@ -22,12 +22,11 @@ class ConfigLoader:
 
     def _load_and_validate(self) -> None:
         """Loads YAML and performs initial structural checks."""
-        if not os.path.exists(self.config_path):
-            return
-
         try:
-            with open(self.config_path, "r") as f:
+            with open(self.config_path, "r", encoding="utf-8") as f:
                 self._raw_config = yaml.safe_load(f) or {}
+        except FileNotFoundError:
+            return
         except Exception as e:
             raise ValueError(f"CRITICAL: Failed to parse {self.config_path}: {e}")
 

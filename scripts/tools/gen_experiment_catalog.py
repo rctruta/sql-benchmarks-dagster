@@ -26,10 +26,11 @@ END = "<!-- CATALOG:END -->"
 
 def row_for(capsule_dir: str):
     cfg_path = os.path.join(capsule_dir, "experiment_config.yaml")
-    if not os.path.exists(cfg_path):
+    try:
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+    except FileNotFoundError:
         return None
-    with open(cfg_path) as f:
-        cfg = yaml.safe_load(f) or {}
     exp_id = os.path.basename(capsule_dir)
     meta = cfg.get("meta") or {}
     execution = cfg.get("execution") or {}
@@ -91,7 +92,11 @@ def render(existing: str, table: str) -> str:
 def main():
     check = "--check" in sys.argv[1:]
     table = build_table()
-    existing = open(DOC).read() if os.path.exists(DOC) else "# Experiments\n"
+    try:
+        with open(DOC, encoding="utf-8") as f:
+            existing = f.read()
+    except FileNotFoundError:
+        existing = "# Experiments\n"
     updated = render(existing, table)
     n_rows = table.count("\n| [")  # data rows (header uses "| Capsule")
     if check:

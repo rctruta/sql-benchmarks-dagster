@@ -8,10 +8,19 @@ or
 """
 import os
 import json
+import pathlib
 import shutil
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AGENT_RUNS_DIR = os.path.join(_REPO_ROOT, "sql_benchmarks", "experiments", "agent_runs")
+
+
+def _safe_under_base(base_dir: str, *parts: str) -> str:
+    base = pathlib.Path(base_dir).resolve()
+    target = base.joinpath(*parts).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes base directory: {parts!r}")
+    return str(target)
 
 
 def main():
@@ -77,16 +86,16 @@ def main():
     # 3. Move files to their structured directories
     moved_count = 0
     for meta in files_meta:
-        fname = meta["filename"]
-        src = os.path.join(AGENT_RUNS_DIR, fname)
+        fname = os.path.basename(meta["filename"])
+        src = _safe_under_base(AGENT_RUNS_DIR, fname)
         
         # Primary run ID is either the mapped parent run_id, or itself
         primary_run_id = sub_to_primary.get(meta["run_id"], meta["run_id"])
         
         # Target directory: agent_runs/<study_id>/<primary_run_id>/ or agent_runs/<primary_run_id>/
-        parts = [AGENT_RUNS_DIR]
+        rel_parts = []
         if meta["study_id"]:
-            parts.append(meta["study_id"])
+            rel_parts.append(str(meta["study_id"]))
         
         # We also need to check if the parent run has a study ID. If we are a sub-run
         # and our metadata didn't capture a study ID, but our parent run did, we should
@@ -95,19 +104,19 @@ def main():
             # Let's find the parent's metadata
             parent_meta = next((m for m in files_meta if m["run_id"] == primary_run_id), None)
             if parent_meta and parent_meta["study_id"]:
-                parts.append(parent_meta["study_id"])
+                rel_parts.append(str(parent_meta["study_id"]))
         elif not meta["study_id"] and primary_run_id != meta["run_id"]:
             # If our primary_run_id is not ourselves, find the parent meta
             parent_meta = next((m for m in files_meta if m["run_id"] == primary_run_id), None)
             if parent_meta and parent_meta["study_id"]:
-                parts.append(parent_meta["study_id"])
+                rel_parts.append(str(parent_meta["study_id"]))
                 
-        parts.append(primary_run_id)
+        rel_parts.append(str(primary_run_id))
         
-        dest_dir = os.path.join(*parts)
+        dest_dir = _safe_under_base(AGENT_RUNS_DIR, *rel_parts)
         os.makedirs(dest_dir, exist_ok=True)
         
-        dest = os.path.join(dest_dir, fname)
+        dest = _safe_under_base(dest_dir, fname)
         try:
             shutil.move(src, dest)
             moved_count += 1

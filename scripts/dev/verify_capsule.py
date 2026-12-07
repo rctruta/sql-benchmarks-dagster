@@ -37,13 +37,13 @@ def verify_capsule(exp_id: str) -> bool:
         return False
 
     seal_path = os.path.join(results_dir, "integrity.seal")
-    if not os.path.exists(seal_path):
+    # 1. INTEGRITY
+    try:
+        with open(seal_path, encoding="utf-8") as f:
+            stored = f.read().strip()
+    except FileNotFoundError:
         print(f"WARNING: Capsule {exp_id} is UNSEALED (no integrity.seal).")
         return False
-
-    # 1. INTEGRITY
-    with open(seal_path) as f:
-        stored = f.read().strip()
     computed = generate_integrity_seal(results_dir)
     if computed != stored:
         print(f"CRITICAL: integrity violation in {exp_id}!")

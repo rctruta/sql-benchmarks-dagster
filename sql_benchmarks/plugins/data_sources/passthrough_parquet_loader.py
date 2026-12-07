@@ -39,13 +39,14 @@ def generate(context, params, table_name, target_path, dataset_config):
         )
 
     source_file = _resolve_source_path(source_template, params)
-    if not os.path.isfile(source_file):
-        raise FileNotFoundError(
-            f"CRITICAL: External Parquet file not found: {source_file}"
-        )
 
     # Read Parquet footer via PyArrow (O(1), supports Parquet Variant LogicalType).
-    pf = pq.ParquetFile(source_file)
+    try:
+        pf = pq.ParquetFile(source_file)
+    except (FileNotFoundError, OSError) as exc:
+        raise FileNotFoundError(
+            f"CRITICAL: External Parquet file not found: {source_file}"
+        ) from exc
     row_count = pf.metadata.num_rows
     num_row_groups = pf.metadata.num_row_groups
     file_size_bytes = os.path.getsize(source_file)

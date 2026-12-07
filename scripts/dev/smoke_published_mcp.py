@@ -44,9 +44,13 @@ REQUESTS = [
 
 def die(msg, proc=None, stderr_path=None):
     print(f"\nFAIL: {msg}", file=sys.stderr)
-    if stderr_path and os.path.exists(stderr_path):
-        tail = open(stderr_path, errors="ignore").read()[-2500:]
-        print(f"\n--- server stderr (tail) ---\n{tail}", file=sys.stderr)
+    if stderr_path:
+        try:
+            with open(stderr_path, encoding="utf-8", errors="ignore") as f:
+                tail = f.read()[-2500:]
+            print(f"\n--- server stderr (tail) ---\n{tail}", file=sys.stderr)
+        except OSError:
+            pass
     if proc and proc.poll() is None:
         proc.kill()
     sys.exit(1)

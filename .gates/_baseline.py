@@ -25,10 +25,11 @@ def _path(root, gate):
 def load(root, gate):
     """The accepted keys. Missing file means nothing is accepted."""
     p = _path(root, gate)
-    if not os.path.exists(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return {ln.strip() for ln in f if ln.strip() and not ln.startswith("#")}
+    except FileNotFoundError:
         return set()
-    with open(p) as f:
-        return {ln.strip() for ln in f if ln.strip() and not ln.startswith("#")}
 
 
 def save(root, gate, keys, note=""):

@@ -1,10 +1,42 @@
+# What runs before every commit.
+#
+#   uv tool install pre-commit     install the runner
+#   pre-commit run --all-files     run everything now
+#   pre-commit autoupdate --freeze move the pinned revs forward to 40-char SHAs
+#
+# Invoked from .githooks/pre-commit (core.hooksPath=.githooks). Revisions are
+# pinned to immutable 40-char commit SHAs for reproducible enforcement.
+
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: check-ast                 # every Python file parses
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+    hooks:
+      - id: ruff-check
+        # Report only (never rewrite files silently on commit). Rule selection lives in pyproject.toml.
+        args: [--no-fix]
+
+  # Secrets and machine-specific paths (.gitleaks.toml extends default rules).
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
+    rev: 2ca41cc1372d1e939a6a879f18cdc19fc1cac1ce  # frozen: v8.30.0
     hooks:
       - id: gitleaks
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+  # Pre-execution repository trust & agent-governance gate (zero dependencies).
+  # --min-level=2 blocks code/AST/AI-surface findings and .env leaks on commit;
+  # CI enforces full --prove --with-deps-audit --min-level 4.
+  - repo: https://github.com/rctruta/ai-sec-gate
+    rev: 8f1a54d1168a29a8d4a60c1114875fd4bafd59d0  # frozen: v1.4.4
     hooks:
-      - id: ruff-check
+      - id: ai-sec-gate
+        args: [--min-level=2]

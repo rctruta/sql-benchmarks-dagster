@@ -82,12 +82,11 @@ def check_registry(
         return "duplicate"
 
     archived_path = os.path.join(config_archive_dir, f"config_{exp_id}.yaml")
-    if not os.path.exists(archived_path):
-        return "fresh"
-
     try:
-        with open(archived_path) as f:
+        with open(archived_path, encoding="utf-8") as f:
             archived_config = yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        return "fresh"
     except (OSError, yaml.YAMLError):
         # Cannot read or parse an existing archived config — refuse to
         # overwrite what we can't verify. Treated as a collision so the

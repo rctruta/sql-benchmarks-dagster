@@ -96,8 +96,8 @@ def load_ground_truth(exp_id: str):
     # …plus row-count ratios from the archived config (agents cite "10x rows").
     cfg = os.path.join(RESULTS_DIR, exp_id, "experiment_config.yaml")
     row_counts = []
-    if os.path.exists(cfg):
-        with open(cfg) as f:
+    try:
+        with open(cfg, encoding="utf-8") as f:
             for line in f:
                 mrow = re.match(r"\s+\w+:\s*([\d_]+)\s*$", line)
                 if mrow:
@@ -105,6 +105,8 @@ def load_ground_truth(exp_id: str):
                         row_counts.append(int(mrow.group(1).replace("_", "")))
                     except ValueError:
                         pass
+    except FileNotFoundError:
+        pass
     for a in row_counts:
         for b in row_counts:
             if a and b and a != b:

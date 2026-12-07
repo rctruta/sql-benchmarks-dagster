@@ -187,7 +187,12 @@ class QuackClient:
             proc.wait()
 
     def _start_server(self, db_path: str) -> subprocess.Popen:
-        env = {**os.environ, "SB_QUACK_TOKEN": self.token}
+        allowed_keys = (
+            "PATH", "HOME", "TMPDIR", "TEMP", "TMP",
+            "LANG", "LC_ALL", "USER", "VIRTUAL_ENV", "PYTHONPATH",
+        )
+        env = {k: os.environ[k] for k in allowed_keys if k in os.environ}
+        env["SB_QUACK_TOKEN"] = self.token
         proc = subprocess.Popen(
             [sys.executable, "-c", _SERVER_SCRIPT, db_path, str(self.port)],
             env=env,

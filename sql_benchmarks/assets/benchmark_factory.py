@@ -4,6 +4,7 @@ import os
 import glob
 import time
 import jinja2
+from jinja2.sandbox import SandboxedEnvironment
 import statistics
 from dagster import asset, AssetExecutionContext, MaterializeResult, MetadataValue
 from ..partitions import partitions_def, SCENARIO_CONFIG
@@ -125,7 +126,11 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
         render_ctx = {c: c for c in ALL_COLUMNS}
         render_ctx.update({f"{t}_table": f"{t}_{pk}" for t in used_tables})
         render_ctx.update(dims)
-        sql = jinja2.Template(raw_template).render(render_ctx)
+        tmpl_env = SandboxedEnvironment(
+            loader=jinja2.DictLoader({"query.sql": raw_template}),
+            autoescape=jinja2.select_autoescape(["html", "xml"]),
+        )
+        sql = tmpl_env.get_template("query.sql").render(render_ctx)
 
         # 3. Execution (Replicated)
         # None return means the engine signalled a non-fatal failure (e.g. TypeDB
