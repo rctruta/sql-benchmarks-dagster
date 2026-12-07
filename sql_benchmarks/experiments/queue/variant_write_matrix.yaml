@@ -1,5 +1,6 @@
 meta:
   name: "Parquet Variant Write Matrix"
+  tier: "verified"
   description: >-
     3x3x2 matrix measuring Parquet Variant batch write latency and output file
     size across shredding depth (unshredded, 5-field envelope, 7-field sparse

@@ -17,6 +17,7 @@ own `meta.description`, categories from `taxonomy.yaml` (capsule override
 + suite inheritance). See [[doc-verification-workflow]]: derive or check,
 never retype a capsule fact.
 """
+import itertools
 import os
 import subprocess
 from typing import List, Optional
@@ -63,10 +64,22 @@ def _capsule_meta(exp_id: str) -> dict:
                 cfg = yaml.safe_load(f) or {}
             execution = cfg.get("execution") or {}
             meta = cfg.get("meta") or {}
-            matrix = execution.get("matrix", {})
-            partitions = matrix.get("rows", [])
-            if not isinstance(partitions, list):
-                partitions = [partitions]
+            matrix = execution.get("matrix", {}) or {}
+            if "rows" in matrix:
+                raw_rows = matrix["rows"]
+                partitions = raw_rows if isinstance(raw_rows, list) else [raw_rows]
+            elif isinstance(matrix, dict) and matrix:
+                keys = sorted(matrix.keys())
+                dim_values = [
+                    matrix[k] if isinstance(matrix[k], list) else [matrix[k]]
+                    for k in keys
+                ]
+                partitions = [
+                    "_".join(str(v) for v in combo)
+                    for combo in itertools.product(*dim_values)
+                ]
+            else:
+                partitions = []
             return {
                 "suite": execution.get("test_suite"),
                 "engines": execution.get("engines") or [],

@@ -1,0 +1,86 @@
+<!-- Generated automatically by sqlbenchdag from this capsule's sealed artifacts. Do not edit by hand. -->
+# {{ card.name }}
+
+| Field | Value |
+| :--- | :--- |
+| **Experiment ID** | `{{ card.experiment_id }}` |
+| **Tier** | `{{ card.tier }}` |
+| **Test Suite** | `{{ card.test_suite }}` |
+| **Engines** | {% for eng in card.engines %}`{{ eng }}`{% if not loop.last %}, {% endif %}{% endfor %} |
+| **Replications** | `{{ card.replication }}` |
+| **Partitions** | `{{ card.partition_count }}` |
+| **Run (UTC)** | `{{ card.run_timestamp_utc }}` |
+| **Build** | `{{ card.generator }}` |
+| **DNF Runs** | `{{ card.dnf_count }}` / `{{ card.total_result_rows }}` |
+{% if card.objective %}
+
+## Objective
+
+{{ card.objective }}
+{% endif %}
+
+## Experimental Setup
+
+{% if card.dataset_source %}
+- **Dataset source:** `{{ card.dataset_source }}`
+{% endif %}
+{% if card.external_parquet is not none %}
+- **Parquet scan mode:** `external_parquet={{ card.external_parquet | lower }}`
+{% endif %}
+{% if card.dataset_seed is not none %}
+- **Dataset seed:** `{{ card.dataset_seed }}`
+{% endif %}
+{% if card.matrix_dimensions %}
+- **Matrix dimensions:**
+{% for dim, vals in card.matrix_dimensions.items() %}
+  - `{{ dim }}`: {% for v in vals %}`{{ v }}`{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% if card.engine_params %}
+- **Static engine parameters:**
+{% for eng, params in card.engine_params.items() %}
+  - `{{ eng }}`: `{{ params }}`
+{% endfor %}
+{% endif %}
+- **Environment:** {{ card.environment_summary }}
+
+## Results Summary
+
+{% if card.displayed_results %}
+{% if card.has_output_bytes %}
+| Partition | Engine | Query / Asset | Median (s) | Min–Max (s) | Output Size | Status |
+| :--- | :--- | :--- | ---: | ---: | ---: | :---: |
+{% for row in card.displayed_results %}
+| `{{ row.partition }}` | `{{ row.engine }}` | `{{ row.query_label }}` | {{ row.median_display }} | {{ row.range_display }} | {{ row.output_size_display }} | {{ row.status }} |
+{% endfor %}
+{% else %}
+| Partition | Engine | Query / Asset | Median (s) | Min–Max (s) | Status |
+| :--- | :--- | :--- | ---: | ---: | :---: |
+{% for row in card.displayed_results %}
+| `{{ row.partition }}` | `{{ row.engine }}` | `{{ row.query_label }}` | {{ row.median_display }} | {{ row.range_display }} | {{ row.status }} |
+{% endfor %}
+{% endif %}
+{% if card.truncated %}
+
+*Showing {{ card.displayed_results | length }} of {{ card.total_result_rows }} rows. See the complete dataset in [`{{ card.experiment_id }}.csv`](./{{ card.experiment_id }}.csv) or raw per-replication timings in [`fragments/`](./fragments/).*
+{% endif %}
+{% else %}
+*No benchmark fragments recorded.*
+{% endif %}
+
+## Capsule Contents
+
+| Artifact | Description |
+| :--- | :--- |
+{% for art in card.artifacts %}
+| [`{{ art.label }}`](./{{ art.rel_path }}) | {{ art.description }} |
+{% endfor %}
+
+## Reproduce & Verify
+
+Verify this capsule's byte-level integrity seal (and OpenTimestamps proof, if present) without trusting the author:
+
+```bash
+{{ card.verify_command }}
+```
