@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "timestamp": "2026-12-07T13:46:41.309098",
+    "experiment_id": "c6fdb60a",
+    "dagster_run_id": "fe2285c5-f14c-45cf-906c-7387c1334395",
+    "engine": "dfv",
+    "asset": "e_c6fdb60a__dfv_benchmark_variant_write",
+    "partition": "snappy_rg64k_unshredded"
+  },
+  "metrics": {
+    "duration_seconds": 0.701,
+    "durations_raw": [
+      0.691,
+      0.819,
+      0.593
+    ],
+    "replication_factor": 3,
+    "output_bytes": 201351393
+  },
+  "parameters": {
+    "dfv.compression": "snappy",
+    "dfv.max_row_group_size": 65536,
+    "shredding": ""
+  }
+}

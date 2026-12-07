@@ -1,0 +1,49 @@
+# experiment_id: c6fdb60a  (run conditions: metadata_c6fdb60a.json)
+meta:
+  name: "Parquet Variant Write Matrix"
+  tier: "verified"
+  description: >-
+    3x3x2 matrix measuring Parquet Variant batch write latency and output file
+    size across shredding depth (unshredded, 5-field envelope, 7-field sparse
+    with camelCase createdAt + text), compression codec (uncompressed, snappy,
+    zstd(3)), and Parquet max_row_group_size (65536, 262144) on real Bluesky
+    Parquet Variant input via dfv. Process-cold per run; OS page cache warm on
+    macOS (see README cache note).
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader"
+  tables:
+    bluesky: {}
+  paths:
+    # Export DFV_VARIANT_INPUT before running, e.g.:
+    #   export DFV_VARIANT_INPUT=/path/to/datafusion-variant/data/jsonbench/unshredded/file_0001.parquet
+    bluesky: "${DFV_VARIANT_INPUT}"
+
+definitions:
+  shredding:
+    unshredded: ""
+    envelope: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR>>"}')
+    sparse: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR, record STRUCT<\"createdAt\" VARCHAR, text VARCHAR>>>"}')
+  dfv.compression:
+    uncompressed: "uncompressed"
+    snappy: "snappy"
+    zstd3: "zstd(3)"
+  dfv.max_row_group_size:
+    rg64k: 65536
+    rg256k: 262144
+
+execution:
+  test_suite: "variant_write"
+  replication: 3
+  engines:
+    - "dfv"
+  engine_params:
+    dfv:
+      # Set fsync_output: true to include OS file-flush time in each write run.
+      fsync_output: false
+  matrix:
+    shredding: ["unshredded", "envelope", "sparse"]
+    dfv.compression: ["uncompressed", "snappy", "zstd3"]
+    dfv.max_row_group_size: ["rg64k", "rg256k"]
