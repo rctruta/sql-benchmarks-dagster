@@ -1,0 +1,114 @@
+"""Tests for standalone, repo-independent `sqlbench verify` CLI & utils.verify."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from sql_benchmarks.utils.verify import compute_integrity_seal, verify_capsule_target
+
+
+def _make_sealed_capsule(base: Path, exp_id: str = "cafe1234") -> Path:
+    cap = base / exp_id
+    cap.mkdir(parents=True)
+    (cap / "experiment_config.yaml").write_text("meta:\n  name: Test\n", encoding="utf-8")
+    (cap / f"{exp_id}.csv").write_text("Asset,Duration\nq1,0.123\n", encoding="utf-8")
+    seal = compute_integrity_seal(str(cap))
+    (cap / "integrity.seal").write_text(seal, encoding="utf-8")
+    return cap
+
+
+def test_verify_works_from_any_cwd_via_directory_path_and_dot(tmp_path: Path) -> None:
+    cap = _make_sealed_capsule(tmp_path / "downloaded_elsewhere", "cafe1234")
+    unrelated_cwd = tmp_path / "outside_repo"
+    unrelated_cwd.mkdir()
+
+    # 1. Verify via explicit directory path from an unrelated CWD
+    proc = subprocess.run(
+        [sys.executable, "-m", "sql_benchmarks.cli", "verify", str(cap), "--json"],
+        cwd=str(unrelated_cwd),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["valid"] is True
+    assert payload["integrity_ok"] is True
+    assert payload["experiment_id"] == "cafe1234"
+
+    # 2. Verify via default '.' when cd'd inside the capsule itself
+    proc_dot = subprocess.run(
+        [sys.executable, "-m", "sql_benchmarks.cli", "verify", "--json"],
+        cwd=str(cap),
+        capture_output=True,
+        text=True,
+    )
+    assert proc_dot.returncode == 0, proc_dot.stderr
+    assert json.loads(proc_dot.stdout)["valid"] is True
+
+
+def test_verify_detects_tampering_and_unsealed_capsules(tmp_path: Path) -> None:
+    cap = _make_sealed_capsule(tmp_path, "dead5678")
+    (cap / "dead5678.csv").write_text("Asset,Duration\nq1,0.001\n", encoding="utf-8")
+
+    res = verify_capsule_target(str(cap))
+    assert res.valid is False
+    assert res.integrity_ok is False
+    assert any("integrity violation" in m.lower() for m in res.messages)
+
+    unsealed = tmp_path / "00001111"
+    unsealed.mkdir()
+    (unsealed / "00001111.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    res_unsealed = verify_capsule_target(str(unsealed))
+    assert res_unsealed.valid is False
+    assert res_unsealed.integrity_ok is False
+    assert any("UNSEALED" in m for m in res_unsealed.messages)
+
+
+def test_verify_resolves_8hex_id_via_results_dir(tmp_path: Path) -> None:
+    results_dir = tmp_path / "custom_results"
+    _make_sealed_capsule(results_dir, "face9999")
+
+    res = verify_capsule_target("face9999", results_dir=str(results_dir))
+    assert res.valid is True
+    assert res.integrity_ok is True
+    assert res.experiment_id == "face9999"
+
+
+def test_compute_seal_is_invariant_to_filesystem_dir_order_and_supports_legacy(
+    tmp_path: Path,
+) -> None:
+    """Cross-OS regression: canonical seals sort dirs (APFS/ext4/NTFS parity),
+    while legacy unsorted-dir seals still verify and still catch 1-byte tampering."""
+    import hashlib
+
+    cap = tmp_path / "abcd9999"
+    (cap / "fragments").mkdir(parents=True)
+    (cap / "data_stats").mkdir(parents=True)
+    (cap / "queries" / "dfv").mkdir(parents=True)
+    (cap / "fragments" / "f1.json").write_text('{"a": 1}\n', encoding="utf-8")
+    (cap / "data_stats" / "s1.json").write_text('{"rows": 1}\n', encoding="utf-8")
+    (cap / "queries" / "dfv" / "q1.sql").write_text("SELECT 1;\n", encoding="utf-8")
+
+    # Simulate a legacy seal written with non-alphabetical subdir order:
+    # root -> queries -> fragments -> data_stats
+    h = hashlib.sha256()
+    for rel in ("queries/dfv/q1.sql", "fragments/f1.json", "data_stats/s1.json"):
+        h.update(rel.encode("utf-8"))
+        h.update((cap / rel).read_bytes())
+    legacy_seal = h.hexdigest()
+
+    canonical_seal = compute_integrity_seal(str(cap))
+    assert legacy_seal != canonical_seal
+
+    (cap / "integrity.seal").write_text(legacy_seal, encoding="utf-8")
+    res_legacy = verify_capsule_target(str(cap))
+    assert res_legacy.valid is True
+    assert res_legacy.integrity_ok is True
+
+    # Tampering with 1 byte must STILL fail even under legacy fallback
+    (cap / "fragments" / "f1.json").write_text('{"a": 2}\n', encoding="utf-8")
+    res_tampered = verify_capsule_target(str(cap))
+    assert res_tampered.valid is False
+    assert res_tampered.integrity_ok is False

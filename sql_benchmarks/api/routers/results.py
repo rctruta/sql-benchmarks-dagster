@@ -1,7 +1,13 @@
+import os
+import re
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
+from ...constants import RESULTS_DIR
+from ...utils.capsule_readme import build_capsule_card, render_capsule_readme
+from ...utils.paths import safe_join
+from ...utils.verify import verify_capsule_target
 from ..data.reader import ResultReader
 from ..logic.comparator import compare_experiment, compare_experiment_by_partition
 from ..logic.projections import (
@@ -20,6 +26,15 @@ from ..models.results import (
 
 router = APIRouter(prefix="/v1/results", tags=["results"])
 _reader = ResultReader()
+_EXP_ID_RE = re.compile(r"^[0-9a-f]{8}$")
+
+
+def _validated_capsule_dir(exp_id: str) -> str:
+    if not _EXP_ID_RE.fullmatch(exp_id):
+        raise HTTPException(status_code=400, detail=f"Invalid experiment_id: {exp_id!r}")
+    if not _reader.results_exist(exp_id):
+        raise HTTPException(status_code=404, detail=f"Experiment '{exp_id}' not found")
+    return safe_join(RESULTS_DIR, exp_id)
 
 
 @router.get("", response_model=ResultsListResponse)
@@ -133,3 +148,32 @@ def projection_benchmarks(exp_id: str):
     if not _reader.results_exist(exp_id):
         raise HTTPException(status_code=404, detail=f"Experiment '{exp_id}' not found")
     return get_means_by_benchmark(exp_id, _reader)
+
+
+@router.get("/{exp_id}/verify")
+def verify_result_capsule(exp_id: str):
+    """Verify a capsule's SHA-256 integrity seal (and optional OTS proof)."""
+    capsule_dir = _validated_capsule_dir(exp_id)
+    res = verify_capsule_target(capsule_dir)
+    return res.to_dict()
+
+
+@router.get("/{exp_id}/readme")
+def get_result_readme(exp_id: str):
+    """Return the capsule's sealed README.md (or render CapsuleCard on demand)."""
+    capsule_dir = _validated_capsule_dir(exp_id)
+    readme_path = os.path.join(capsule_dir, "README.md")
+    try:
+        with open(readme_path, "r", encoding="utf-8") as fh:
+            return {
+                "experiment_id": exp_id,
+                "source": "sealed",
+                "markdown": fh.read(),
+            }
+    except FileNotFoundError:
+        card = build_capsule_card(capsule_dir)
+        return {
+            "experiment_id": exp_id,
+            "source": "rendered",
+            "markdown": render_capsule_readme(card),
+        }

@@ -11,6 +11,12 @@ Subcommands:
                                        as JSON. Projections: means, scaling,
                                        stability, summary. See
                                        `sql_benchmarks/api/logic/projections.py`.
+  sqlbench verify [path_or_id] [--json]
+                                       Verify a capsule's integrity.seal (and
+                                       optional OpenTimestamps .ots proof) from
+                                       any working directory. Accepts a capsule
+                                       directory path (default '.') or an 8-hex
+                                       Experiment ID.
 
 Legacy invocation preserved: `sqlbench <target>` (no subcommand) behaves
 exactly like `sqlbench run <target>` — this is what `run.sh` calls.
@@ -21,12 +27,11 @@ import os
 import sys
 
 from .constants import EXPERIMENTS_DIR, EXPERIMENT_EXTENSIONS, PROCESSED_SUFFIX
-from .coordinator import ExperimentCoordinator
 
 
 # Known subcommands. Anything not in this set falls through to the legacy
 # "positional target" behavior so `sqlbench <file>` keeps working.
-SUBCOMMANDS = {"run", "project"}
+SUBCOMMANDS = {"run", "project", "verify"}
 
 
 def _is_safe_path(path: str, base: str) -> bool:
@@ -58,6 +63,8 @@ def resolve_targets(target_input: str) -> list:
 
 
 def _cmd_run(target: str, auto: bool) -> int:
+    from .coordinator import ExperimentCoordinator
+
     targets = resolve_targets(target)
     if not targets:
         print(f"[ERROR] No valid targets found for '{target}'")
@@ -104,11 +111,27 @@ def _cmd_project(projection: str, exp_id: str) -> int:
     return 0
 
 
+def _cmd_verify(target: str, as_json: bool = False) -> int:
+    from .utils.verify import verify_capsule_target
+
+    res = verify_capsule_target(target)
+    if as_json:
+        print(json.dumps(res.to_dict(), indent=2))
+    else:
+        for line in res.messages:
+            print(line)
+    return 0 if res.valid else 1
+
+
 def main():
     # Backwards-compat: `sqlbench <target> [--auto]` (no subcommand) still
     # runs the target. Preserves `./run.sh` and any external callers that
     # rely on the positional invocation.
-    if len(sys.argv) >= 2 and sys.argv[1] not in SUBCOMMANDS:
+    if (
+        len(sys.argv) >= 2
+        and sys.argv[1] not in SUBCOMMANDS
+        and not sys.argv[1].startswith("-")
+    ):
         parser = argparse.ArgumentParser(description="sqlbench — legacy positional invocation")
         parser.add_argument("target", help="YAML file or directory (e.g., 'queue')")
         parser.add_argument("--auto", action="store_true", help="Automated mode")
@@ -130,11 +153,25 @@ def main():
                         help="Which projection to compute")
     p_proj.add_argument("exp_id", help="Experiment ID (8-hex)")
 
+    p_ver = sub.add_parser(
+        "verify",
+        help="Verify a capsule's integrity.seal (and optional OTS proof) by path or 8-hex ID",
+    )
+    p_ver.add_argument(
+        "target",
+        nargs="?",
+        default=".",
+        help="Capsule directory path (default: '.') or 8-hex Experiment ID",
+    )
+    p_ver.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+
     args = parser.parse_args()
     if args.cmd == "run":
         sys.exit(_cmd_run(args.target, args.auto))
     elif args.cmd == "project":
         sys.exit(_cmd_project(args.projection, args.exp_id))
+    elif args.cmd == "verify":
+        sys.exit(_cmd_verify(args.target, as_json=args.as_json))
 
 
 if __name__ == "__main__":
