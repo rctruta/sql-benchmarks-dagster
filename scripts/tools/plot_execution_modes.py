@@ -48,9 +48,11 @@ def main():
 
     meta_path = os.path.join(RESULTS_DIR, exp_id, f"metadata_{exp_id}.json")
     env = {}
-    if os.path.exists(meta_path):
-        with open(meta_path) as f:
+    try:
+        with open(meta_path, encoding="utf-8") as f:
             env = json.load(f).get("environment", {})
+    except FileNotFoundError:
+        pass
 
     fig, ax = plt.subplots(figsize=(8, 5))
     for engine, points in series.items():

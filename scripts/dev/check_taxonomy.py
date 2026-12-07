@@ -60,10 +60,11 @@ def suites_on_disk() -> set:
 
 
 def load_taxonomy() -> dict:
-    if not os.path.isfile(TAXONOMY_PATH):
+    try:
+        with open(TAXONOMY_PATH, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+    except (FileNotFoundError, IsADirectoryError):
         return {"categories": {}, "suites": {}, "capsules": {}}
-    with open(TAXONOMY_PATH, encoding="utf-8") as f:
-        data = yaml.safe_load(f) or {}
     return {
         "categories": data.get("categories") or {},
         "suites": data.get("suites") or {},

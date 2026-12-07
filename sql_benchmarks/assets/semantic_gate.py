@@ -38,13 +38,13 @@ def make_semantic_gate_asset(benchmark_asset_key):
             f"{benchmark_name}__{partition_key}.json"
         )
         
-        if not os.path.exists(fragment_path):
+        # 2. Audit
+        try:
+            with open(fragment_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
             context.log.warning(f"Fragment not found for audit: {fragment_path}")
             return MaterializeResult(metadata={"status": "missing_fragment"})
-
-        # 2. Audit
-        with open(fragment_path, "r") as f:
-            data = json.load(f)
             
         auditor = SemanticAuditor()
         report = auditor.audit_fragment(data)

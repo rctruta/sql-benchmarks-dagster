@@ -1,6 +1,6 @@
 [project]
 name = "sqlbenchdag"
-version = "0.2.0"
+version = "0.3.0"
 description = "A reproducible, content-addressed SQL engine benchmarking laboratory."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
@@ -114,7 +114,7 @@ code_location_name = "sql_benchmarks"
 # in the working directory when a release was cut. Version 0.1.2 therefore
 # shipped to PyPI with scratch/ (12 files of local notes), venv/,
 # infrastructure/, tests/, skills/ and a build/ tree nested six deep -- 853 of
-# its 1089 files, 82% of the wheel, and /Users/ramona in 42 of them. One file
+# its 1089 files, 82% of the wheel, and a local home path in 42 of them. One file
 # was skipped by a third-party scanner for exceeding its file budget on those
 # duplicates, so the bloat cost real inspection coverage too.
 #

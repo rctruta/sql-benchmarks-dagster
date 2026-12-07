@@ -1,4 +1,3 @@
-import importlib
 import os
 from dagster import asset, AssetExecutionContext
 from ..partitions import partitions_def, SCENARIO_CONFIG
@@ -6,7 +5,21 @@ from ..constants import DATA_DIR
 from ..utils.common import load_context, get_data_dependencies, get_scoped_asset_name
 from ..utils.paths import safe_join
 
-from ..plugins.data_sources import declarative_gen
+from ..plugins.data_sources import (
+    declarative_gen,
+    local_file_loader,
+    passthrough_parquet_loader,
+    tpc_h,
+)
+
+# Explicit static allowlist of supported dataset source plugins (prevents
+# arbitrary module execution via untrusted YAML dataset.source values).
+_DATA_SOURCE_PLUGINS = {
+    "sql_benchmarks.plugins.data_sources.declarative_gen": declarative_gen,
+    "sql_benchmarks.plugins.data_sources.local_file_loader": local_file_loader,
+    "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader": passthrough_parquet_loader,
+    "sql_benchmarks.plugins.data_sources.tpc_h": tpc_h,
+}
 
 # 1. LOAD CONTEXT
 CTX = load_context()
@@ -31,9 +44,14 @@ def make_data_asset(table_name):
         partition_key = context.partition_key
         params = SCENARIO_CONFIG[partition_key]
         
-        # Load Plugin from Config
+        # Load Plugin from Config (strict allowlist)
         plugin_name = CTX['dataset_config']['source']
-        module = importlib.import_module(plugin_name)
+        module = _DATA_SOURCE_PLUGINS.get(plugin_name)
+        if module is None:
+            raise ValueError(
+                f"Unknown dataset source plugin {plugin_name!r}. "
+                f"Allowed: {sorted(_DATA_SOURCE_PLUGINS)}"
+            )
         
         # 1. Construct the path
         file_name = f"{table_name}_{partition_key}.parquet"

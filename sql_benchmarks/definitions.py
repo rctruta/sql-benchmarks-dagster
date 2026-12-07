@@ -20,6 +20,7 @@ semantic_gate_assets = get_semantic_gate_assets(benchmark_assets)
 # 3. RESOURCES & INFRA
 from .resources.postgres import PostgresEngine
 from .resources.duckdb import DuckDBEngine
+from .resources.dfv import DfvEngine
 from .resources.actian import ActianEngine
 from .resources.typedb_engine import TypeDBEngine
 from .resources.quack import QuackEngine, QuackAdbcEngine
@@ -108,6 +109,13 @@ defs = Definitions(
             data_folder=os.path.join(DATA_DIR, "duckdb_2_0"),
             version="2.0.0",
             engine_name="duckdb_2_0",
+        ),
+        # DataFusion Variant CLI (dfv): fresh subprocess per query/write run,
+        # zero-copy Parquet manifest, honest process-cold/OS-warm contract.
+        # Configure binary path via SB_DFV_BIN (or place `dfv` on PATH).
+        "dfv": DfvEngine(
+            data_folder=os.path.join(DATA_DIR, "dfv"),
+            dfv_binary=os.getenv("SB_DFV_BIN"),
         ),
         # DuckDB-over-Malloy-Publisher: same data, measured through the Malloy
         # semantic layer (compile + REST). duckdb vs malloy isolates the

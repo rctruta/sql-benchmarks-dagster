@@ -43,6 +43,8 @@ suites:
   sort_spill:       [memory]
   tpch:             [analytical, cross-engine, join]
   transport:        [transport]
+  variant_read:     [analytical, columnar, cross-engine]
+  variant_write:    [columnar]
 
 capsules:
   # Explicit overrides / extra tags for specific committed capsules.

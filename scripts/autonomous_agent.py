@@ -318,10 +318,11 @@ def load_agents_md() -> str:
     Standalone Python scripts do NOT auto-load AGENTS.md the way harnesses like
     Claude Code or Cursor do — this function is the explicit substitute."""
     path = os.path.join(_REPO_ROOT, "AGENTS.md")
-    if os.path.isfile(path):
+    try:
         with open(path, encoding="utf-8") as f:
             return f.read()
-    return None
+    except (FileNotFoundError, IsADirectoryError):
+        return None
 
 
 def load_skills() -> str:

@@ -17,4 +17,4 @@ dataset:
 definitions:
   scale:
     stable: 1000
- where "stupid comment" is not null
+# where "stupid comment" is not null

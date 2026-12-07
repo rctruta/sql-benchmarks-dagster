@@ -14,10 +14,11 @@ EXP_ID = CTX['meta'].get("experiment_id", "unknown")
 def load_dataset_config():
     """Reads the active experiment YAML to find the tables configured for the dataset."""
     config_path = ACTIVE_CONFIG_PATH
-    if not os.path.exists(config_path):
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            conf = yaml.safe_load(f) or {}
+    except FileNotFoundError:
         return {}
-    with open(config_path, "r") as f:
-        conf = yaml.safe_load(f) or {}
     return conf.get("dataset", {}).get("tables", {})
 
 TABLES_CONFIG = load_dataset_config()

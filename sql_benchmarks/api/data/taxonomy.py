@@ -23,10 +23,11 @@ TAXONOMY_PATH = os.path.join(EXPERIMENTS_DIR, "taxonomy.yaml")
 
 
 def _load() -> dict:
-    if not os.path.isfile(TAXONOMY_PATH):
+    try:
+        with open(TAXONOMY_PATH, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+    except (FileNotFoundError, IsADirectoryError):
         return {"categories": {}, "suites": {}, "capsules": {}}
-    with open(TAXONOMY_PATH, encoding="utf-8") as f:
-        data = yaml.safe_load(f) or {}
     return {
         "categories": data.get("categories") or {},
         "suites": data.get("suites") or {},

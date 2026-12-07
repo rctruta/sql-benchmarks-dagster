@@ -44,18 +44,15 @@ def generate(context, params, table_name, target_path, dataset_config):
             select_parts.append(col_name)
             
     select_query = ", ".join(select_parts)
-    safe_target = os.path.realpath(target_path).replace("'", "''")
-    
-    # USE THE PASSED TARGET_PATH
-    con.execute(
-        f"COPY (SELECT {select_query} FROM {table_name}) "  # noqa: S608  # identifiers validated above
-        f"TO '{safe_target}' (FORMAT PARQUET, COMPRESSION 'SNAPPY')"
+
+    # USE THE PASSED TARGET_PATH (DuckDB relational API avoids SQL string interpolation)
+    con.table(table_name).project(select_query).write_parquet(
+        os.path.realpath(target_path),
+        compression="snappy",
     )
-    
+
     # 4. Metadata
-    row_count = con.execute(
-        f"SELECT count(*) FROM {table_name}"  # noqa: S608  # validated by _assert_safe_identifier
-    ).fetchone()[0]
+    row_count = con.table(table_name).count("*").fetchone()[0]
     
     return MaterializeResult(
         metadata={

@@ -121,15 +121,17 @@ def _source_text() -> str:
 
 def _declared_names() -> set:
     declared = set()
-    if os.path.exists(PYPROJECT):
+    try:
         with open(PYPROJECT, "rb") as f:
             data = tomllib.load(f)
-        proj = data.get("project", {})
-        groups = [proj.get("dependencies", [])]
-        groups += list(proj.get("optional-dependencies", {}).values())
-        for group in groups:
-            for spec in group:
-                declared.add(_norm(re.split(r"[<>=!~;\[ ]", spec, 1)[0]))
+    except FileNotFoundError:
+        return declared
+    proj = data.get("project", {})
+    groups = [proj.get("dependencies", [])]
+    groups += list(proj.get("optional-dependencies", {}).values())
+    for group in groups:
+        for spec in group:
+            declared.add(_norm(re.split(r"[<>=!~;\[ ]", spec, 1)[0]))
     return declared
 
 

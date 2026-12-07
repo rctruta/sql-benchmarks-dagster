@@ -76,12 +76,12 @@ def pyproject_version() -> str:
 
 def findings():
     out = []
-    if not MANIFEST.is_file():
+    try:
+        man = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    except (FileNotFoundError, IsADirectoryError):
         return [f"{MANIFEST.name} is missing. The MCP registry listing is "
                 f"defined by this file; without it in version control the "
                 f"listing cannot be reproduced."]
-    try:
-        man = json.loads(MANIFEST.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return [f"{MANIFEST.name} is not valid JSON: {exc}"]
 
@@ -127,7 +127,10 @@ def findings():
 
     # The registry's identity check: the server name must appear in the README
     # that ships to PyPI, or publishing is rejected.
-    readme = README.read_text(encoding="utf-8") if README.is_file() else ""
+    try:
+        readme = README.read_text(encoding="utf-8")
+    except (FileNotFoundError, IsADirectoryError):
+        readme = ""
     token = TOKEN_RE.search(readme)
     if not token:
         out.append(f"README.md has no 'mcp-name:' token. The registry matches "

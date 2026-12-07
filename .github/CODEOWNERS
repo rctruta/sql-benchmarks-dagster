@@ -1,0 +1,8 @@
+# Require explicit owner review on security, CI, hook, and agent-policy surfaces.
+AGENTS.md @rctruta
+SECURITY.md @rctruta
+.github/ @rctruta
+.githooks/ @rctruta
+.pre-commit-config.yaml @rctruta
+.gitleaks.toml @rctruta
+pyproject.toml @rctruta

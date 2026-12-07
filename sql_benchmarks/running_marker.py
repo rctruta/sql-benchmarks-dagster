@@ -62,10 +62,8 @@ def write_running_marker(results_dir: str, exp_id: str) -> None:
 
 def read_running_marker(results_dir: str, exp_id: str) -> Optional[dict]:
     path = marker_path(results_dir, exp_id)
-    if not os.path.exists(path):
-        return None
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (json.JSONDecodeError, OSError):
         return None

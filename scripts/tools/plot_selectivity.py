@@ -75,9 +75,11 @@ def main():
 
     meta_path = os.path.join(RESULTS_DIR, indexed, f"metadata_{indexed}.json")
     env = {}
-    if os.path.exists(meta_path):
-        with open(meta_path) as f:
+    try:
+        with open(meta_path, encoding="utf-8") as f:
             env = json.load(f).get("environment", {})
+    except FileNotFoundError:
+        pass
 
     # lane -> (source data, engine key, label, color, marker, linestyle)
     lanes = [

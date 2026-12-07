@@ -13,8 +13,8 @@ dataset:
   
   # DEFINE PATHS (Absolute paths are safest)
   paths:
-    customers: "/Users/ramona/Downloads/production_customers.csv"
-    orders: "/Users/ramona/Downloads/production_orders.csv"
+    customers: "/path/to/production_customers.csv"
+    orders: "/path/to/production_orders.csv"
 
 # --- BOILERPLATE (Required for Partition Keys) ---
 definitions:

@@ -10,7 +10,7 @@ already written down and still broken.
 The incident. Version 0.1.2 went to PyPI with 1089 files, of which 881 were not
 this package: a build/ tree nested six deep, venv/, tests/, skills/,
 infrastructure/, and scratch/ -- twelve unrelated local scripts carrying
-/Users/ramona paths and the names of two unpublished projects. 82% of the
+local home-directory paths and the names of two unpublished projects. 82% of the
 download. `include-package-data` defaults to true and there was no MANIFEST.in,
 so setuptools swept whatever happened to be in the working directory.
 

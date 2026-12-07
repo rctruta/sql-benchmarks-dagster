@@ -116,11 +116,12 @@ def source_version(spec):
     """
     path, kind = spec.get("path", ""), spec.get("kind", "")
     target = ROOT / path
-    if not target.is_file():
+    try:
+        text = target.read_text(encoding="utf-8")
+    except (FileNotFoundError, IsADirectoryError):
         raise SystemExit(f"check_publish_contract: version_source {path!r} "
                          f"does not exist. Declare the file that holds this "
                          f"project's version in {CONTRACT.name}.")
-    text = target.read_text(encoding="utf-8")
     if kind == "toml_project_version":
         m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
     elif kind == "json_version":
@@ -184,11 +185,12 @@ def check_requirement(surface_id, req):
         # pass. That is the whole difference between a cheap parser being
         # acceptable and being a liability.
         target = ROOT / path
-        if not target.is_file():
+        try:
+            content = target.read_text(encoding="utf-8")
+        except (FileNotFoundError, IsADirectoryError):
             return [f"{surface_id}: {path} is missing, so its version cannot be checked"]
         field = req.get("field", "version")
-        m = re.search(rf'^{re.escape(field)}:\s*["\']?([^"\'\s#]+)',
-                      target.read_text(encoding="utf-8"), re.M)
+        m = re.search(rf'^{re.escape(field)}:\s*["\']?([^"\'\s#]+)', content, re.M)
         if not m:
             return [f"{surface_id}: {path} has no top-level {field!r} line. "
                     f"It is required here, so its absence is a finding rather "
@@ -202,12 +204,17 @@ def check_requirement(surface_id, req):
 
     elif kind == "file_contains_json_field":
         src, field = req.get("from", ""), req.get("field", "")
-        if not (ROOT / src).is_file():
+        try:
+            value = json.loads((ROOT / src).read_text(encoding="utf-8")).get(field)
+        except (FileNotFoundError, IsADirectoryError):
             return [f"{surface_id}: {src} is missing, so the token cannot be derived"]
-        value = json.loads((ROOT / src).read_text(encoding="utf-8")).get(field)
         needle = req.get("template", "{}").replace("{}", str(value))
         target = (ROOT / path)
-        if not target.is_file() or needle not in target.read_text(encoding="utf-8", errors="ignore"):
+        try:
+            target_text = target.read_text(encoding="utf-8", errors="ignore")
+        except (FileNotFoundError, IsADirectoryError):
+            target_text = ""
+        if needle not in target_text:
             out.append(f"{surface_id}: {path} must contain {needle!r}, derived "
                        f"from {src} field {field!r}"
                        + (f" — {req['because']}" if req.get("because") else ""))
@@ -241,17 +248,19 @@ def run_checks(surface_id, checks, stage):
         if stage not in declared:
             continue
         target = ROOT / script
-        if not target.exists():
-            out.append(f"{surface_id}: declared check {script} does not exist")
-            continue
         # A test file runs under pytest. A script runs as itself: passing
         # --check to one that does not parse arguments made check_wheel.py
         # treat "--check" as a filename and fail for the wrong reason, which
         # is a check reporting a problem it did not actually find.
+        try:
+            script_text = target.read_text(encoding="utf-8", errors="ignore")
+        except (FileNotFoundError, IsADirectoryError):
+            out.append(f"{surface_id}: declared check {script} does not exist")
+            continue
         if target.name.startswith("test_"):
             cmd = [sys.executable, "-m", "pytest", str(target), "-q"]
         else:
-            accepts = "--check" in target.read_text(encoding="utf-8", errors="ignore")
+            accepts = "--check" in script_text
             cmd = [sys.executable, str(target)] + (["--check"] if accepts else [])
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=ROOT)
@@ -273,11 +282,13 @@ def main():
             print(f"check_publish_contract: unknown stage {stage!r}; "
                   f"expected one of {', '.join(STAGES)}", file=sys.stderr)
             return 2
-    if not CONTRACT.is_file():
+    try:
+        contract_text = CONTRACT.read_text(encoding="utf-8")
+    except (FileNotFoundError, IsADirectoryError):
         print(f"check_publish_contract: {CONTRACT.name} is missing. Every "
               f"publishing surface is declared there.", file=sys.stderr)
         return 1
-    surfaces = parse_contract(CONTRACT.read_text(encoding="utf-8"))
+    surfaces = parse_contract(contract_text)
 
     if "--surfaces" in sys.argv:
         for s in surfaces:

@@ -20,6 +20,7 @@ import pytest
 
 ENGINE_CLASSES = [
     ("sql_benchmarks.resources.actian", "ActianEngine"),
+    ("sql_benchmarks.resources.dfv", "DfvEngine"),
     ("sql_benchmarks.resources.duckdb", "DuckDBEngine"),
     ("sql_benchmarks.resources.postgres", "PostgresEngine"),
     ("sql_benchmarks.resources.typedb_engine", "TypeDBEngine"),

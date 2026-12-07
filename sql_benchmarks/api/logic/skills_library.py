@@ -53,10 +53,11 @@ def _skill_paths() -> dict:
         return out
     for item in sorted(os.listdir(SKILLS_DIR)):
         path = os.path.join(SKILLS_DIR, item, "SKILL.md")
-        if not os.path.isfile(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                fm = _parse_frontmatter(f.read())
+        except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
             continue
-        with open(path, encoding="utf-8") as f:
-            fm = _parse_frontmatter(f.read())
         out[str(fm.get("name") or item)] = path
     return out
 

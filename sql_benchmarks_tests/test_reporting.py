@@ -179,3 +179,36 @@ def test_rows_is_none_not_zero_when_dimension_absent(mock_results_dir):
     (record,) = parse_fragments_to_records(target_id)
     assert record["Rows"] is None
     assert record["scale_factor"] == 0.1
+
+
+def test_dashboard_without_rows_includes_plotlyjs_and_summary_table(mock_results_dir, monkeypatch):
+    """Non-Rows experiments must still load Plotly JS and render a raw summary table."""
+    from dagster import build_asset_context
+    from sql_benchmarks.assets.reporting import performance_dashboard
+
+    exp_id = "norows01"
+    for part, rg, codec, dur in [
+        ("snappy_rg64k", 65536, "snappy", 0.62),
+        ("zstd3_rg256k", 262144, "zstd(3)", 1.68),
+    ]:
+        create_fragment(mock_results_dir, exp_id, f"write_bench__{part}.json", {
+            "meta": {"experiment_id": exp_id, "engine": "dfv", "asset": "write_bench"},
+            "metrics": {"duration_seconds": dur, "durations_raw": [dur]},
+            "parameters": {"dfv.max_row_group_size": rg, "dfv.compression": codec},
+        })
+
+    monkeypatch.setattr(
+        "sql_benchmarks.assets.reporting.load_context",
+        lambda: {"meta": {"experiment_id": exp_id}},
+    )
+    ctx = build_asset_context()
+    performance_dashboard(ctx)
+
+    html_path = os.path.join(mock_results_dir, exp_id, f"{exp_id}.html")
+    with open(html_path, "r") as f:
+        html = f.read()
+
+    assert "<h2>Summary Table</h2>" in html
+    assert "snappy_rg64k" in html
+    assert "zstd3_rg256k" in html
+    assert "plotly" in html.lower() and "cdn.plot.ly" in html

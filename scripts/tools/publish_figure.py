@@ -34,13 +34,13 @@ def main() -> None:
         name += ".png"
 
     src = os.path.join(SCRATCH, name)
-    if not os.path.exists(src):
-        sys.exit(f"not found: {src}\n(generate it first, e.g. "
-                 f"`python scripts/tools/plot_transport.py <capsule_id>`)")
-
     os.makedirs(PUBLISHED, exist_ok=True)
     dst = os.path.join(PUBLISHED, name)
-    shutil.copy2(src, dst)
+    try:
+        shutil.copy2(src, dst)
+    except FileNotFoundError:
+        sys.exit(f"not found: {src}\n(generate it first, e.g. "
+                 f"`python scripts/tools/plot_transport.py <capsule_id>`)")
     subprocess.run(["git", "add", dst], cwd=REPO_ROOT, check=True)
 
     rel = os.path.relpath(dst, REPO_ROOT)

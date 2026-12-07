@@ -410,7 +410,12 @@ class ExperimentCoordinator:
             print(f"[WARNING] Semantic Violation Detected in {self.exp_id}: {violations}")
             violation_dest = os.path.join(VIOLATIONS_DIR, self.exp_id)
             os.makedirs(violation_dest, exist_ok=True)
-            shutil.copy(csv_target, os.path.join(violation_dest, "results.csv"))
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(csv_target, flags)
+            with os.fdopen(fd, "rb") as src_fh, open(
+                os.path.join(violation_dest, "results.csv"), "wb"
+            ) as dst_fh:
+                shutil.copyfileobj(src_fh, dst_fh)
             return False
 
         # 2. Commit scratchpad → canonical results dir

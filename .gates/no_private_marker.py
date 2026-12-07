@@ -141,13 +141,11 @@ def main():
         if not rel.endswith(TEXT_EXTS):
             continue
         path = os.path.join(ROOT, rel)
-        if not os.path.isfile(path):
-            continue
         try:
             with open(path, "rb") as f:
                 raw = f.read(MAX_READ)
                 truncated = len(f.read(1)) > 0
-        except Exception:
+        except OSError:
             continue
         text = raw.decode("utf-8", "ignore")
         lines = text.splitlines()

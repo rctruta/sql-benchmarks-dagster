@@ -13,7 +13,7 @@ dataset:
         - name: parent_id
           provider: foreign_key
           target_table: hierarchy_data
-          distribution: chain  # Ideally this should be {topology} but declarative_gen logic for this needs verifying
+          # distribution: chain  # superseded by dynamic {topology} below
           # If we want dynamic topology, we need to pass it here.
           # The current provider "foreign_key" accepts "distribution".
           # We can map {topology} to distribution if we align the names.

@@ -47,10 +47,12 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
 
     os.makedirs(os.path.dirname(args.db_path), exist_ok=True)
     with duckdb.connect(args.db_path, read_only=False) as con:
-        con.execute(
-            f"CREATE OR REPLACE TABLE {args.table_name} AS SELECT * FROM read_parquet(?)",  # noqa: S608  # validated by _assert_safe_identifier
-            [filepath],
-        )
+        rel = con.read_parquet(filepath)
+        if getattr(args, "external_parquet", False):
+            rel.to_view(args.table_name, replace=True)
+        else:
+            con.sql(f"DROP TABLE IF EXISTS {args.table_name}")
+            rel.to_table(args.table_name)
 
     output = {
         "status": "ok",
@@ -103,6 +105,11 @@ def main() -> None:
     load_parser.add_argument("--db-path", required=True, help="Path to DuckDB database file")
     load_parser.add_argument("--table-name", required=True, help="Target table name")
     load_parser.add_argument("--filepath", required=True, help="Source parquet file path")
+    load_parser.add_argument(
+        "--external-parquet",
+        action="store_true",
+        help="Register a zero-copy read_parquet VIEW instead of copying into a native table",
+    )
 
     # Query parser
     query_parser = subparsers.add_parser("query")

@@ -38,17 +38,23 @@ class ResultReader:
 
     def get_metadata(self, exp_id: str) -> Optional[Dict]:
         path = _safe_path(RESULTS_DIR, exp_id, f"metadata_{exp_id}.json")
-        if not path or not os.path.exists(path):
+        if not path:
             return None
-        with open(path) as f:
-            return json.load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
 
     def get_config(self, exp_id: str) -> Optional[Dict]:
         path = _safe_path(CONFIG_ARCHIVE_DIR, f"config_{exp_id}.yaml")
-        if not path or not os.path.exists(path):
+        if not path:
             return None
-        with open(path) as f:
-            return yaml.safe_load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                return yaml.safe_load(f)
+        except FileNotFoundError:
+            return None
 
     def get_fragments(self, exp_id: str) -> List[Fragment]:
         frag_dir = _safe_path(RESULTS_DIR, exp_id, "fragments")

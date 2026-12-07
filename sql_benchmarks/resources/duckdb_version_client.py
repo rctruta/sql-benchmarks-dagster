@@ -96,6 +96,8 @@ class DuckDBVersionClient:
             "--filepath",
             filepath,
         ]
+        if (table_def or {}).get("external_parquet"):
+            cmd.append("--external-parquet")
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0:
             raise RuntimeError(
