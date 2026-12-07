@@ -17,7 +17,11 @@ import yaml
 from sql_benchmarks.config_loader import ConfigLoader
 from sql_benchmarks.plugins.data_sources import passthrough_parquet_loader
 from sql_benchmarks.resources.dfv import DfvEngine
-from sql_benchmarks.resources.dfv_client import DfvClient, find_dfv_binary
+from sql_benchmarks.resources.dfv_client import (
+    DfvClient,
+    _parse_last_elapsed_seconds,
+    find_dfv_binary,
+)
 
 
 def _make_fake_dfv(tmp_path: Path, body: str) -> str:
@@ -347,3 +351,82 @@ def test_variant_read_suite_and_matrix_yaml_validate() -> None:
     assert len(loader.scenario_config) == 18
     assert cfg["execution"]["engines"] == ["dfv", "duckdb_1_5", "duckdb_2_0"]
     assert cfg["dataset"]["tables"]["bluesky"]["external_parquet"] is True
+
+
+def test_parse_last_elapsed_seconds_handles_multistatement_crlf_zero_and_tables() -> None:
+    stdout = (
+        "dfv (DataFusion Variant CLI) v0.1.0\r\n"
+        "0 row(s) fetched. \r\n"
+        "Elapsed 0.002 seconds.\r\n"
+        "0 row(s) fetched. \r\n"
+        "Elapsed 0.041 seconds.\r\n"
+        "+--------------------------+\r\n"
+        "| msg                      |\r\n"
+        "+--------------------------+\r\n"
+        "| Elapsed 9.999 seconds.   |\r\n"
+        "+--------------------------+\r\n"
+        "1 row(s) fetched. \r\n"
+        "Elapsed 0.128 seconds.\r\n"
+    )
+    assert _parse_last_elapsed_seconds(stdout) == pytest.approx(0.128, abs=1e-9)
+    assert _parse_last_elapsed_seconds("0 row(s) fetched.\nElapsed 0.000 seconds.\n") == 0.0
+    assert _parse_last_elapsed_seconds("| Elapsed 9.999 seconds. |\n") is None
+    assert _parse_last_elapsed_seconds("") is None
+
+
+def test_dfv_run_query_uses_last_elapsed_over_wall_time(tmp_path: Path) -> None:
+    fake_dfv = _make_fake_dfv(
+        tmp_path,
+        'printf "0 row(s) fetched.\\nElapsed 0.041 seconds.\\n3 row(s) fetched.\\nElapsed 1.234 seconds.\\n"',
+    )
+    client = DfvClient(data_folder=str(tmp_path / "dfv_meta"), dfv_binary=fake_dfv)
+    duration = client.run_query("SELECT 1", "p1", cold=False)
+    assert duration == pytest.approx(1.234, abs=1e-9)
+
+
+def test_dfv_run_query_zero_elapsed_does_not_fallback_to_wall_time(tmp_path: Path) -> None:
+    fake_dfv = _make_fake_dfv(
+        tmp_path,
+        'printf "1 row(s) fetched.\\nElapsed 0.000 seconds.\\n"',
+    )
+    client = DfvClient(data_folder=str(tmp_path / "dfv_meta"), dfv_binary=fake_dfv)
+    duration = client.run_query("SELECT 1", "p1", cold=False)
+    assert duration == 0.0
+
+
+def test_dfv_run_query_adds_measured_fsync_delta_onto_elapsed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sql_benchmarks.resources.dfv_client as dfv_client_mod
+
+    out_file = tmp_path / "out.parquet"
+    fake_dfv = _make_fake_dfv(
+        tmp_path,
+        f'printf "PAR1ok" > "{out_file}"; printf "1 row(s) fetched.\\nElapsed 2.500 seconds.\\n"',
+    )
+    # Deterministic perf_counter ticks: t0=10.0, t_after_proc=10.3, t_end=10.35 -> fsync=0.05s
+    ticks = iter([10.0, 10.3, 10.35])
+    monkeypatch.setattr(dfv_client_mod.time, "perf_counter", lambda: next(ticks))
+
+    client = DfvClient(data_folder=str(tmp_path / "dfv_meta"), dfv_binary=fake_dfv)
+    duration = client.run_query(
+        f"COPY t TO '{out_file}' STORED AS PARQUET;",
+        "p1",
+        engine_params={"fsync_output": True},
+        cold=False,
+    )
+    assert duration == pytest.approx(2.55, abs=1e-9)
+
+
+def test_dfv_run_query_falls_back_to_wall_time_without_elapsed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sql_benchmarks.resources.dfv_client as dfv_client_mod
+
+    fake_dfv = _make_fake_dfv(tmp_path, 'echo "1 row(s) fetched."')
+    ticks = iter([100.0, 100.42, 100.42])
+    monkeypatch.setattr(dfv_client_mod.time, "perf_counter", lambda: next(ticks))
+
+    client = DfvClient(data_folder=str(tmp_path / "dfv_meta"), dfv_binary=fake_dfv)
+    duration = client.run_query("SELECT 1", "p1", cold=False)
+    assert duration == pytest.approx(0.42, abs=1e-9)

@@ -22,7 +22,10 @@ import pytest
 
 from sql_benchmarks.constants import SQL_DIR
 from sql_benchmarks.resources.dfv import DfvEngine
-from sql_benchmarks.resources.dfv_client import find_dfv_binary
+from sql_benchmarks.resources.dfv_client import (
+    _parse_last_elapsed_seconds,
+    find_dfv_binary,
+)
 from sql_benchmarks.resources.duckdb_client import DuckDBClient
 
 
@@ -169,7 +172,7 @@ def test_dfv_live_smoke_write_and_cross_engine_read_parity(tmp_path: Path) -> No
         partition_key="smoke",
         engine_params={"compression": "zstd(3)", "max_row_group_size": 65536},
     )
-    assert write_dur is not None and write_dur > 0.0
+    assert write_dur is not None and write_dur >= 0.0
     assert shredded_parquet.is_file()
     metrics = dfv_engine.get_last_run_metrics("smoke")
     assert metrics == {"output_bytes": shredded_parquet.stat().st_size}
@@ -210,7 +213,7 @@ def test_dfv_live_smoke_write_and_cross_engine_read_parity(tmp_path: Path) -> No
 
             # Verify DfvEngine.run_query executes cleanly and clears output_bytes
             read_dur = dfv_read.run_query(sql=dfv_sql, partition_key="read")
-            assert read_dur is not None and read_dur > 0.0
+            assert read_dur is not None and read_dur >= 0.0
             assert dfv_read.get_last_run_metrics("read") == {}
 
             # Verify exact row-by-row output parity between dfv and DuckDB
@@ -222,6 +225,9 @@ def test_dfv_live_smoke_write_and_cross_engine_read_parity(tmp_path: Path) -> No
                 capture_output=True,
                 text=True,
                 check=True,
+            )
+            assert _parse_last_elapsed_seconds(proc.stdout) is not None, (
+                f"Real dfv stdout for {q_name} did not include an 'Elapsed' line"
             )
             dfv_rows = _parse_dfv_markdown_table(proc.stdout)
             duck_rows = _normalize_duckdb_rows(con.execute(duck_sql).fetchall())
