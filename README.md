@@ -26,11 +26,12 @@ This platform is a specialized laboratory for testing SQL performance hypotheses
 
 The core of the system is a **Deterministic Orchestration Harness** that guarantees that if the logic or the environment changes, the benchmark result changes. If they do not, the result is addressable and cached.
 
-**Scope:** the focus to date is **synthetic and canonical (TPC-H) data**, which
-is the right instrument for *mechanism* experiments — where controlled,
-reproducible data isolates the variable under test. Real-data support exists but
-is experimental; see the [FAQ](FAQ.md) for the synthetic-vs-real rationale, the
-container model, and the roadmap (AI-security testbed, real-data trust chain).
+**Scope:** the lab supports both **synthetic / canonical (TPC-H) generators**—the
+right instrument for controlled *mechanism* experiments—and **zero-copy real-data
+Parquet ingestion** (`passthrough_parquet_loader`, O(1) PyArrow footer + hardlink)
+for open-format benchmarks such as Bluesky Parquet Variant. See the
+[FAQ](FAQ.md) for the synthetic-vs-real rationale, the container model, and the
+input-checksum provenance roadmap.
 
 ---
 
@@ -46,12 +47,13 @@ The Heart of the system is the **Experiment ID**, an 8-character hash that gover
 *   **SQL**: Comments, whitespace, and case are normalized before hashing.
 *   **Python**: Orchestration scripts are parsed into an **Abstract Syntax Tree (AST)** to strip docstrings and formatting variations, ensuring the Experiment ID only changes when execution logic changes.
 
-### 2. Multi-Layer Cold-Cache Isolation
+### 2. Multi-Layer Cold-Cache Isolation & Cross-Engine Timing Parity
 To ensure IO-bound performance is not masked by memory buffers, engine-level buffers are cleared before every query:
 *   **Postgres**: Mandatory **Docker Container Restarts** clear shared buffers.
-*   **Versioned DuckDB** (`duckdb_1_5`, `duckdb_2_0`): every query runs in a fresh worker process, so DuckDB's buffer pool starts empty.
+*   **Versioned DuckDB** (`duckdb_1_5`, `duckdb_2_0`): every query runs in a fresh isolated `uv` worker process (`duckdb_worker.py`), so DuckDB's buffer pool starts empty; `external_parquet: true` registers a zero-copy `read_parquet` `VIEW` for apples-to-apples external Parquet scans.
+*   **DataFusion Variant (`dfv`)**: every query runs in a fresh `dfv` subprocess with empty metadata/statistics caches, using query-only `Elapsed` timing matching `duckdb_worker.py` (excluding CLI startup and `CREATE EXTERNAL TABLE` registration) and capturing exact `output_bytes` on `COPY` write benchmarks.
 
-**OS page cache: not evicted.** Engines call `thrash_os_cache`, which dirties an anonymous memory region (half of available RAM, capped at 4 GB). On macOS this was measured to leave a cached 1 GB file fully resident, so measurements should be read as warm at the OS level. DuckDB clients take a required `cold` argument, and `cold=True` raises until a verified eviction step exists.
+**OS page cache: not evicted.** Engines call `thrash_os_cache`, which dirties an anonymous memory region (half of available RAM, capped at 4 GB). On macOS this was measured to leave a cached 1 GB file fully resident, so measurements should be read as warm at the OS level. DuckDB and `dfv` clients take a required `cold` argument, and `cold=True` raises until a verified eviction step exists.
 
 ### 3. Agentic AI Integration
 The platform is built for the future of **Autonomous Engineering**. The Experiment ID allows AI agents to treat the laboratory as a **Deterministic Performance API**.
@@ -83,8 +85,10 @@ pip install sqlbenchdag
 chmod +x setup.sh && ./setup.sh
 
 # 2. Activate Laboratory
-source venv/bin/activate
+source .venv/bin/activate
 ```
+
+*(For DataFusion Variant suites, also point `SB_DFV_BIN` at a release `dfv` binary or place `dfv` on `PATH`.)*
 
 ### The Execution Workflow (CLI)
 While the system is powered by Dagster, the primary interface is the CLI for automated workflows.
@@ -113,15 +117,16 @@ Managed with a strict separation between Harness and Scenario:
 ├── /assets                 # THE HARNESS: Dagster factories & pipeline logic
 ├── /resources              # THE INFRASTRUCTURE: DB drivers & Docker management
 ├── /scripts/sql            # THE SCENARIOS: Raw SQL partitioned by scenario
-├── /plugins                # THE DATA: Declarative generators & scenario providers
-├── /utils                  # THE BRAIN: AST-hashing, common logic, & system primitives
+├── /plugins                # THE DATA: Declarative generators & zero-copy Parquet loaders
+├── /templates              # CAPSULE CARDS: Sandboxed Jinja2 template for capsule README.md
+├── /utils                  # THE BRAIN: AST-hashing, Pydantic capsule README, & system primitives
 └── /experiments            # THE LABORATORY
     ├── active.yaml         # LOCAL runtime staging — the coordinator overwrites
     │                       #   this on every run (gitignored; not shared state)
     ├── /queue              # Staging area for new experiment configs
     ├── /archive            # Library of previously defined experiment templates
     ├── /configs            # Registry of immutable, hash-addressed experiment capsules
-    └── /results            # Data capsules: fragments, CSVs, and Dashboards
+    └── /results            # Sealed capsules: README.md, CSV, raw fragments, queries, & integrity.seal
 ```
 
 ---
@@ -142,9 +147,7 @@ and verification steps in [docs/published_capsules.md](docs/published_capsules.m
 
 *Act 0 (`b82b4eae`) is the exploratory scout that started it — see [docs/published_capsules.md](docs/published_capsules.md).*
 
-The lab also ships scenario suites for other studies — `selectivity/`,
-`null_logic/`, `null_sentinel/`, `recursion/`, `sort_spill/`, `tpch/`, and more
-under `sql_benchmarks/scripts/sql/` — each runnable across the engine matrix.
+The lab ships **18 scenario suites across 12 taxonomy categories** (`sql_benchmarks/experiments/taxonomy.yaml`)—including `variant_write/` and `variant_read/` (Parquet Variant shredding, codec, and row-group benchmarks across `dfv`, `duckdb_1_5`, and `duckdb_2_0`), `selectivity/`, `null_logic/`, `null_sentinel/`, `recursion/`, `sort_spill/`, and `tpch/`. See the derived, always-up-to-date catalog of all published capsules in **[docs/experiments.md](docs/experiments.md)**.
 
 ---
 
@@ -177,10 +180,13 @@ exactly what the signed release tag freezes. To reproduce a published capsule,
 check out its release tag and re-run its config; the same question yields the
 same ID, or the comparison is refused by construction.
 
-> Provenance roadmap: a per-capsule `generator` stamp (`sqlbenchdag@<commit>`)
-> will record the exact build that produced each capsule. It writes through the
-> finalization code, which lives inside the Experiment-ID hash, so it ships with
-> a future release rather than re-numbering capsules already published.
+**Self-documenting capsules (`v0.3.1`).** Every finalized capsule records its
+exact build (`generator: sqlbenchdag@<commit>` in `metadata_<id>.json`) and
+automatically renders a strict Pydantic-validated `README.md` (objective,
+hardware/runtime environment, capped Markdown results summary, verified links
+to every artifact inside the capsule, and the integrity verification command)
+sealed directly inside `integrity.seal`. Preview or schema-validate any capsule
+offline with `python scripts/tools/render_capsule_readme.py <id>`.
 
 See [docs/published_capsules.md](docs/published_capsules.md) for the full trust
 chain (reproducibility, integrity, timestamp, authorship) and how to verify each.
@@ -192,7 +198,7 @@ workflow is [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 ## Security & Supply-Chain Gate
 
-Every push and pull request runs `uvx ai-sec-gate check . --prove --with-deps-audit --min-level 4` in [test.yaml](.github/workflows/test.yaml): Ruff Bandit (`S`) SAST linting, `gitleaks` secret-scanning pre-commit hooks verified by active probes, 40-char SHA-pinned GitHub Actions, and `pip-audit` dependency checks.
+Every push and pull request runs the central reusable **Level 4** security gate (`ai-sec-gate` with Ruff Bandit `S` SAST linting, `gitleaks` secret scanning, active pre-commit hook probes, 40-char SHA-pinned GitHub Actions, and `pip-audit` dependency checks) plus **CodeQL** (`python` and `actions`) in [test.yaml](.github/workflows/test.yaml)—with zero baseline file and zero rule suppressions.
 
 ---
 
@@ -200,4 +206,4 @@ Every push and pull request runs `uvx ai-sec-gate check . --prove --with-deps-au
 
 Copyright 2025-2026 Ramona C. Truta. Licensed under the [Apache License 2.0](LICENSE).
 
-Built with **Dagster**, **Polars**, **Docker**, **DuckDB**, and **Postgres**.
+Built with **Dagster**, **Apache DataFusion (`dfv`)**, **DuckDB**, **Postgres**, **Polars**, **PyArrow**, and **Docker**.
