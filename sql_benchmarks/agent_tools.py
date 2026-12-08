@@ -5,7 +5,7 @@ and dispatch stay in sync.
 
 The `TOOLS` list is the OpenAI/litellm function-calling schema. Sub-
 agents pass FILTERED subsets of this list to the model (progressive
-disclosure — see scratch/reducing_agent_search_scope.md)."""
+disclosure)."""
 import json
 import os
 

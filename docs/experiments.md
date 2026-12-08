@@ -41,7 +41,7 @@ Two properties to keep in mind:
   What you write is what a reader sees.
 
 For how a published result is verified without trusting the author, see
-[published_capsules.md](published_capsules.md).
+[docs/README.md](README.md).
 
 ## Catalog
 

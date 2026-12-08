@@ -105,7 +105,7 @@ audit.lock
 # NOTE: these !-rules are DOCUMENTATION of the published set, not the mechanism.
 # A directory-level ignore (results/ above) cannot be undone by a child !-rule
 # (git's parent-dir rule), so capsules are committed with `git add -f` — see
-# docs/PUBLISHING.md. Keep this list in sync with the real tracked set:
+# docs/README.md. Keep this list in sync with the real tracked set:
 #   git ls-files sql_benchmarks/experiments/results/ | cut -d/ -f4 | sort -u
 #
 # quack-v1 release (sqlbenchdag-quack-v1-20260614):
