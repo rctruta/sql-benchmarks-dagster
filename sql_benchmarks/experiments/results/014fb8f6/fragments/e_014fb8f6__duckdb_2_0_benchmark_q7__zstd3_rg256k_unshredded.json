@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "timestamp": "2026-12-07T18:49:42.187572",
+    "experiment_id": "014fb8f6",
+    "dagster_run_id": "4a938796-8bc8-4011-ba9d-25f4cd61026b",
+    "engine": "duckdb_2_0",
+    "asset": "e_014fb8f6__duckdb_2_0_benchmark_q7",
+    "partition": "zstd3_rg256k_unshredded"
+  },
+  "metrics": {
+    "duration_seconds": 4.2821886809542775,
+    "durations_raw": [
+      4.303736291825771,
+      4.351555250585079,
+      4.191274500451982
+    ],
+    "replication_factor": 3
+  },
+  "parameters": {
+    "codec": "zstd3",
+    "row_group": "rg256k",
+    "shredding": "unshredded"
+  }
+}

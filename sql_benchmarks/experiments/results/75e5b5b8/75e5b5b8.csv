@@ -1,0 +1,8 @@
+Asset,Partition,Duration,Duration_Min,Duration_Max,DNF,Engine,Rows,Selectivity,codec,row_group,shredding
+e_75e5b5b8__duckdb_2_0_benchmark_q3,snappy_rg64k_unshredded,0.03284034722795089,0.030375374481081963,0.03727783355861902,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded
+e_75e5b5b8__duckdb_2_0_benchmark_q1,snappy_rg64k_unshredded,0.01698805515964826,0.013987707905471325,0.0229268753901124,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded
+e_75e5b5b8__duckdb_2_0_benchmark_q6,snappy_rg64k_unshredded,0.03982772212475538,0.03786720801144838,0.04251924995332956,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded
+e_75e5b5b8__duckdb_2_0_benchmark_q7,snappy_rg64k_unshredded,4.508079042037328,4.028034249320626,5.186539584770799,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded
+e_75e5b5b8__duckdb_2_0_benchmark_q4,snappy_rg64k_unshredded,0.03458452814569076,0.03333808481693268,0.037015125155448914,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded
+e_75e5b5b8__duckdb_2_0_benchmark_q2,snappy_rg64k_unshredded,6.426105597366889,6.364638292230666,6.5059116668999195,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded
+e_75e5b5b8__duckdb_2_0_benchmark_q5,snappy_rg64k_unshredded,0.035093805442253746,0.03406879212707281,0.036462957970798016,false,duckdb_2_0,,0.0,snappy,rg64k,unshredded

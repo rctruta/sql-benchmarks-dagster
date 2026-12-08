@@ -1,0 +1,97 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><style>body{font-family:system-ui,sans-serif;margin:24px;}table{border-collapse:collapse;font-size:13px;margin:16px 0;}th,td{padding:6px 10px;border:1px solid #d0d7de;text-align:left;max-width:360px;overflow-wrap:anywhere;}th{background:#f6f8fa;}</style></head><body><h1>Benchmark: 02c9a581</h1><p>Generated at: 2026-12-07 17:41:09.335191</p><hr><h2>Summary Table</h2><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Asset</th>
+      <th>Partition</th>
+      <th>Duration</th>
+      <th>Duration_Min</th>
+      <th>Duration_Max</th>
+      <th>DNF</th>
+      <th>Engine</th>
+      <th>Rows</th>
+      <th>Selectivity</th>
+      <th>Output_Bytes</th>
+      <th>dfv.compression</th>
+      <th>dfv.max_row_group_size</th>
+      <th>shredding</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>e_02c9a581__dfv_benchmark_variant_write</td>
+      <td>zstd3_rg128k_sparse</td>
+      <td>1.7350</td>
+      <td>1.5910</td>
+      <td>1.9330</td>
+      <td>False</td>
+      <td>dfv</td>
+      <td>None</td>
+      <td>0.0000</td>
+      <td>113438838</td>
+      <td>zstd(3)</td>
+      <td>131072</td>
+      <td>OPTIONS ('variant.shredding' '{"data": "STRUCT&lt;kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT&lt;collection VARCHAR, operation VARCHAR, record STRUCT&lt;\"createdAt\" VARCHAR, text VARCHAR&gt;&gt;&gt;"}')</td>
+    </tr>
+    <tr>
+      <td>e_02c9a581__dfv_benchmark_variant_write</td>
+      <td>zstd3_rg16k_sparse</td>
+      <td>1.7600</td>
+      <td>1.5960</td>
+      <td>1.8830</td>
+      <td>False</td>
+      <td>dfv</td>
+      <td>None</td>
+      <td>0.0000</td>
+      <td>117249997</td>
+      <td>zstd(3)</td>
+      <td>16384</td>
+      <td>OPTIONS ('variant.shredding' '{"data": "STRUCT&lt;kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT&lt;collection VARCHAR, operation VARCHAR, record STRUCT&lt;\"createdAt\" VARCHAR, text VARCHAR&gt;&gt;&gt;"}')</td>
+    </tr>
+    <tr>
+      <td>e_02c9a581__dfv_benchmark_variant_write</td>
+      <td>zstd3_rg1m_sparse</td>
+      <td>1.7253</td>
+      <td>1.6240</td>
+      <td>1.9220</td>
+      <td>False</td>
+      <td>dfv</td>
+      <td>None</td>
+      <td>0.0000</td>
+      <td>111469486</td>
+      <td>zstd(3)</td>
+      <td>1048576</td>
+      <td>OPTIONS ('variant.shredding' '{"data": "STRUCT&lt;kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT&lt;collection VARCHAR, operation VARCHAR, record STRUCT&lt;\"createdAt\" VARCHAR, text VARCHAR&gt;&gt;&gt;"}')</td>
+    </tr>
+    <tr>
+      <td>e_02c9a581__dfv_benchmark_variant_write</td>
+      <td>zstd3_rg256k_sparse</td>
+      <td>1.7183</td>
+      <td>1.6390</td>
+      <td>1.7690</td>
+      <td>False</td>
+      <td>dfv</td>
+      <td>None</td>
+      <td>0.0000</td>
+      <td>112216350</td>
+      <td>zstd(3)</td>
+      <td>262144</td>
+      <td>OPTIONS ('variant.shredding' '{"data": "STRUCT&lt;kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT&lt;collection VARCHAR, operation VARCHAR, record STRUCT&lt;\"createdAt\" VARCHAR, text VARCHAR&gt;&gt;&gt;"}')</td>
+    </tr>
+    <tr>
+      <td>e_02c9a581__dfv_benchmark_variant_write</td>
+      <td>zstd3_rg64k_sparse</td>
+      <td>1.5167</td>
+      <td>1.4520</td>
+      <td>1.5770</td>
+      <td>False</td>
+      <td>dfv</td>
+      <td>None</td>
+      <td>0.0000</td>
+      <td>114132944</td>
+      <td>zstd(3)</td>
+      <td>65536</td>
+      <td>OPTIONS ('variant.shredding' '{"data": "STRUCT&lt;kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT&lt;collection VARCHAR, operation VARCHAR, record STRUCT&lt;\"createdAt\" VARCHAR, text VARCHAR&gt;&gt;&gt;"}')</td>
+    </tr>
+  </tbody>
+</table><hr><div style="height:100%; width:100%;">                        <script>window.PlotlyConfig = {MathJaxConfig: 'local'};</script>
+        <script charset="utf-8" src="https://cdn.plot.ly/plotly-4.1.1.min.js" integrity="sha256-O24V1F27f8pb0glCkelh3cVHLNiHAJ5gCaVtq2aNch8=" crossorigin="anonymous"></script>                <div id="ac5de527-c65e-439e-83dd-aecf7717ca48" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("ac5de527-c65e-439e-83dd-aecf7717ca48")) {                    Plotly.newPlot(                        "ac5de527-c65e-439e-83dd-aecf7717ca48",                        [{"hovertemplate":"Asset=e_02c9a581__dfv_benchmark_variant_write\u003cbr\u003edfv.max_row_group_size=%{x}\u003cbr\u003eDuration (s)=%{y}\u003cextra\u003e\u003c\u002fextra\u003e","legendgroup":"e_02c9a581__dfv_benchmark_variant_write","line":{"color":"#636efa","dash":"solid"},"marker":{"symbol":"circle"},"mode":"lines+markers","name":"e_02c9a581__dfv_benchmark_variant_write","orientation":"v","showlegend":true,"x":{"dtype":"i4","bdata":"AEAAAAAAAQAAAAIAAAAEAAAAEAA="},"xaxis":"x","y":{"dtype":"f8","bdata":"KVyPwvUo\u002fD9ERERERET4P8P1KFyPwvs\u002ffrHkF0t++z9o2BUg95r7Pw=="},"yaxis":"y","type":"scatter"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"xaxis":{"anchor":"y","domain":[0.0,1.0],"title":{"text":"dfv.max_row_group_size"}},"yaxis":{"anchor":"x","domain":[0.0,1.0],"title":{"text":"Duration (s)"},"type":"log"},"legend":{"title":{"text":"Asset"},"tracegroupgap":0},"title":{"text":"\u003cb\u003edfv\u003c\u002fb\u003e: Varying \u003cb\u003edfv.max_row_group_size\u003c\u002fb\u003e"}},                        {"responsive": true}                    )                };            </script>        </div></body></html>

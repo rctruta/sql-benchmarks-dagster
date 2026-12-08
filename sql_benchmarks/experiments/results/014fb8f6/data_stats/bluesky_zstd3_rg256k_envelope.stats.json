@@ -1,0 +1,15 @@
+{
+  "rows": 1000000,
+  "profile_backend": "pyarrow_footer_metadata",
+  "row_groups": 4,
+  "file_size_bytes": 120536980,
+  "columns": {
+    "data": {
+      "dtype": "struct<metadata: binary_view not null, value: binary_view, typed_value: struct<kind: struct<value: binary_view, typed_value: string_view> not null, did: struct<value: binary_view, typed_value: string_view> not null, time_us: struct<value: binary_view, typed_value: int64> not null, commit: struct<value: binary_view, typed_value: struct<collection: struct<value: binary_view, typed_value: string_view> not null, operation: struct<value: binary_view, typed_value: string_view> not null>> not null>>",
+      "metadata": {
+        "ARROW:extension:metadata": "",
+        "ARROW:extension:name": "arrow.parquet.variant"
+      }
+    }
+  }
+}

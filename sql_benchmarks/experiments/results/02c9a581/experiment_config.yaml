@@ -1,0 +1,42 @@
+# experiment_id: 02c9a581  (run conditions: metadata_02c9a581.json)
+meta:
+  name: "Parquet Variant Row-Group U-Curve Write Sweep"
+  tier: "verified"
+  description: >-
+    5-point max_row_group_size sweep (16k, 64k, 128k, 256k, 1M -> 64, 16, 8,
+    4, 1 row groups on 1M Bluesky rows) on zstd(3) + sparse shredding via dfv
+    (replication=3). Generates the 5 Parquet files used by
+    variant_rg_sweep_read.yaml (~30 seconds total).
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader"
+  tables:
+    bluesky: {}
+  paths:
+    bluesky: "${DFV_VARIANT_INPUT}"
+
+definitions:
+  shredding:
+    sparse: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR, record STRUCT<\"createdAt\" VARCHAR, text VARCHAR>>>"}')
+  dfv.compression:
+    zstd3: "zstd(3)"
+  dfv.max_row_group_size:
+    rg16k: 16384
+    rg64k: 65536
+    rg128k: 131072
+    rg256k: 262144
+    rg1m: 1048576
+
+execution:
+  test_suite: "variant_write"
+  replication: 3
+  engines:
+    - "dfv"
+  engine_params:
+    dfv:
+      fsync_output: false
+  matrix:
+    shredding: ["sparse"]
+    dfv.compression: ["zstd3"]
+    dfv.max_row_group_size: ["rg16k", "rg64k", "rg128k", "rg256k", "rg1m"]

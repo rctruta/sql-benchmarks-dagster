@@ -1,0 +1,34 @@
+meta:
+  name: DuckDB 2.0 Native VARIANT Storage Baseline
+  tier: verified
+  description: Fairness anchor contrasting external Parquet Variant scans against
+    DuckDB 2.0.0's native auto-shredded .duckdb VARIANT table (external_parquet=false).
+    Ingests the 1M-row Bluesky Parquet Variant file once into native storage, then
+    runs q1-q7 with replication=3 (~1.5 minutes total).
+  experiment_id: 75e5b5b8
+dataset:
+  source: sql_benchmarks.plugins.data_sources.passthrough_parquet_loader
+  tables:
+    bluesky:
+      external_parquet: false
+  paths:
+    bluesky: ${DFV_VARIANT_DIR}/bluesky_{codec}_{row_group}_{shredding}.parquet
+definitions:
+  codec:
+    snappy: snappy
+  row_group:
+    rg64k: rg64k
+  shredding:
+    unshredded: unshredded
+execution:
+  test_suite: variant_read
+  replication: 3
+  engines:
+  - duckdb_2_0
+  matrix:
+    codec:
+    - snappy
+    row_group:
+    - rg64k
+    shredding:
+    - unshredded
