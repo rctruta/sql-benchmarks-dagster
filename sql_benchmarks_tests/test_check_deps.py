@@ -75,3 +75,21 @@ def test_import_silent_when_declared_by_name(monkeypatch):
     monkeypatch.setattr(cd, "_source_text", lambda: "")
     missing_import, _ = cd.find_missing()
     assert missing_import == {}
+
+
+def test_core_dependencies_have_no_prerelease_pins():
+    """Core [project.dependencies] must not pin pre-releases (e.g. ==0.1.0a8),
+    otherwise `uvx sqlbenchdag ...` / `uvx sqlbench-mcp` fail resolution or
+    silently backtrack to an older PyPI release when pre-releases are off."""
+    import re
+    import tomllib
+
+    with open(cd.PYPROJECT, "rb") as fh:
+        data = tomllib.load(fh)
+    prerelease_re = re.compile(r"[0-9](?:a|b|rc|dev)[0-9]", re.IGNORECASE)
+    bad = [
+        spec
+        for spec in data.get("project", {}).get("dependencies", [])
+        if prerelease_re.search(spec)
+    ]
+    assert bad == [], f"Pre-release spec(s) in core dependencies break uvx: {bad}"

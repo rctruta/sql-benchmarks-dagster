@@ -139,8 +139,15 @@ class QuackClient:
         ADBC Quack driver (Arrow) instead of the native client — isolates the
         result-transport client (everything else identical). Times execute ->
         result fully materialized as an Arrow table."""
-        import adbc_driver_quack as q
-        import adbc_driver_quack.dbapi as qd
+        try:
+            import adbc_driver_quack as q
+            import adbc_driver_quack.dbapi as qd
+        except ImportError as exc:
+            raise ImportError(
+                "quack_adbc requires the optional 'quack-adbc' extra "
+                "(adbc-driver-quack==0.1.0a8). Install with: "
+                "uv pip install --prerelease=allow 'sqlbenchdag[quack-adbc]'"
+            ) from exc
 
         db_path = self._duck._get_db_path(partition_key)
         self.stop_server()
