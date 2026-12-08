@@ -1,6 +1,6 @@
 [project]
 name = "sqlbenchdag"
-version = "0.3.1"
+version = "0.3.2"
 description = "A reproducible, content-addressed SQL engine benchmarking laboratory."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
@@ -75,7 +75,6 @@ dependencies = [
     "adbc-driver-manager==1.11.0",
     "adbc-driver-postgresql==1.11.0",
     "connectorx==0.4.5",
-    "adbc-driver-quack==0.1.0a8",
     "modal>=1.5.3",
 ]
 
@@ -87,6 +86,13 @@ dev = [
     "python-dotenv",
     "rich",
     "uv>=0.5.0",
+]
+# GizmoData's alpha ADBC Quack driver is a pre-release (0.1.0a8). Keeping it in
+# an optional extra prevents `uvx sqlbenchdag ...` / `uvx sqlbench-mcp` from
+# failing resolution or backtracking to an older PyPI release when pre-releases
+# are disabled by default.
+quack-adbc = [
+    "adbc-driver-quack==0.1.0a8",
 ]
 
 [project.urls]

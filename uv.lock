@@ -3400,12 +3400,11 @@ wheels = [
 
 [[package]]
 name = "sqlbenchdag"
-version = "0.3.0"
+version = "0.3.2"
 source = { editable = "." }
 dependencies = [
     { name = "adbc-driver-manager" },
     { name = "adbc-driver-postgresql" },
-    { name = "adbc-driver-quack" },
     { name = "connectorx" },
     { name = "dagster" },
     { name = "dagster-cloud" },
@@ -3447,12 +3446,15 @@ dev = [
     { name = "rich" },
     { name = "uv" },
 ]
+quack-adbc = [
+    { name = "adbc-driver-quack" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "adbc-driver-manager", specifier = "==1.11.0" },
     { name = "adbc-driver-postgresql", specifier = "==1.11.0" },
-    { name = "adbc-driver-quack", specifier = "==0.1.0a8" },
+    { name = "adbc-driver-quack", marker = "extra == 'quack-adbc'", specifier = "==0.1.0a8" },
     { name = "connectorx", specifier = "==0.4.5" },
     { name = "dagster" },
     { name = "dagster-cloud" },
@@ -3489,7 +3491,7 @@ requires-dist = [
     { name = "uv", marker = "extra == 'dev'", specifier = ">=0.5.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.29.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "quack-adbc"]
 
 [[package]]
 name = "sse-starlette"
