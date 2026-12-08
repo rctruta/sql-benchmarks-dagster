@@ -9,6 +9,7 @@ required) via:
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 import hashlib
 import http.client
@@ -21,7 +22,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 _EXP_ID_RE = re.compile(r"^[0-9a-f]{8}$")
 _GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -403,6 +404,45 @@ def resolve_capsule_dir(target: str, results_dir: Optional[str] = None) -> str:
         return candidate
 
     return os.path.abspath(expanded)
+
+
+@contextmanager
+def open_capsule_dir(
+    target: str,
+    *,
+    results_dir: Optional[str] = None,
+    repo: str = DEFAULT_CAPSULE_REPO,
+    ref: str = DEFAULT_CAPSULE_REF,
+    allow_remote: bool = True,
+) -> Iterator[Tuple[str, str, str]]:
+    """Yield ``(capsule_dir, experiment_id, source)`` for a local or published capsule.
+
+    Checks local paths / ``results_dir`` first. When ``target`` is a bare 8-hex
+    Experiment ID not present locally and ``allow_remote=True``, downloads the
+    published capsule safely from ``github.com/<repo>@<ref>`` into a temporary
+    directory and cleans it up on exit.
+    """
+    capsule_dir = resolve_capsule_dir(target, results_dir=results_dir)
+    exp_id = os.path.basename(capsule_dir)
+
+    if os.path.isdir(capsule_dir):
+        yield capsule_dir, exp_id, "local"
+        return
+
+    if allow_remote and _EXP_ID_RE.fullmatch(target):
+        _validate_github_source(repo, ref)
+        tar_bytes = _download_github_archive(repo, ref)
+        with tempfile.TemporaryDirectory(prefix=f"sqlbench_capsule_{target}_") as tmpdir:
+            extracted_dir = os.path.join(tmpdir, target)
+            n_files = _extract_capsule_from_tarball(tar_bytes, target, extracted_dir)
+            if n_files == 0:
+                raise FileNotFoundError(
+                    f"Capsule '{target}' was not found locally or in github.com/{repo}@{ref}."
+                )
+            yield extracted_dir, target, f"github:{repo}@{ref}"
+            return
+
+    raise FileNotFoundError(f"Result capsule not found at {capsule_dir}")
 
 
 def verify_capsule_target(
