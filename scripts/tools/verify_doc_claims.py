@@ -40,12 +40,9 @@ IGNORE = {
 # that the reader reproduces by re-running the same config + code SHA, not
 # by fetching a sealed artifact from the repo.
 #
-# Paths are relative to REPO_ROOT.
-LIVE_FIRE_JOURNALS = {
-    "docs/dual_agent_collaboration.md",
-    "docs/experiment_registry.md",
-    "docs/decisions_log.md",
-}
+# Paths (relative to REPO_ROOT) excluded from published-capsule checks if they
+# legitimately cite transient local run IDs as an audit journal.
+LIVE_FIRE_JOURNALS: set[str] = set()
 
 
 def tracked_capsule_ids() -> set:

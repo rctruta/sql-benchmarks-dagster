@@ -1,6 +1,6 @@
 # Study contract: claude-fable-5 — anchor + floor cells only.
 #
-# Per Ramona (2026-07-06): AGENTS.md adds huge overhead with no
+# Design note (2026-07-06): AGENTS.md adds huge overhead with no
 # behavioral delta (Finding 2) and skills bring no considerable
 # improvement (Finding 3) — both DROPPED from the experimental setup
 # going forward. The lean baseline is: anchor (prose workflow + rich

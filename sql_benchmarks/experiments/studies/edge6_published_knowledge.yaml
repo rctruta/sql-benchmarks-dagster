@@ -15,7 +15,7 @@
 #     already knew)
 # Answers graded against whichever capsule the run used.
 #
-# The meta-cycle (Ramona): capsules + docs added to the lab should feed
+# Meta-cycle goal: capsules + docs added to the lab should feed
 # meta-information back into the workflow — using the lab to test
 # hypotheses AND using lab execution to surface improvements to the lab.
 # This study measures the first hop of that cycle.

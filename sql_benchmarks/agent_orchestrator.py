@@ -5,10 +5,9 @@ state is a specialist. State transitions are gated by predicates on
 the specialist output (e.g., `discover_and_build → poll` only after
 config_builder returns a valid `experiment_id`).
 
-Design principle (see scratch/reducing_agent_search_scope.md): each
-specialist has a tiny tool inventory (3–5) and a focused prompt. This
-IS progressive disclosure applied to the agent's structure, not just
-to the tool interface.
+Design principle: each specialist has a tiny tool inventory (3–5) and a
+focused prompt. This IS progressive disclosure applied to the agent's
+structure, not just to the tool interface.
 
 Polling is intentionally deterministic Python (no LLM). Rationale:
 polling is a fixed-outcome procedure; wasting an LLM on it strips

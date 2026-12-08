@@ -13,9 +13,8 @@ the original loader inlined full skill bodies into the system prompt
 every run — always-loaded prose, re-read every turn. That both violates
 the spec's design and confounded the guidance-ablation studies: the
 "+skills" condition measured the bloat of a non-compliant loader, not
-the cost of spec-compliant skills. Ramona caught it 2026-07-14; PR #160
-fixed the FILE format (folders + frontmatter); this module fixes the
-LOADING behavior.
+the cost of spec-compliant skills. PR #160 fixed the FILE format
+(folders + frontmatter); this module fixes the LOADING behavior.
 
 Skills live at `skills/<skill-name>/SKILL.md` with YAML frontmatter
 (`name`, `description` at minimum), per the spec.
