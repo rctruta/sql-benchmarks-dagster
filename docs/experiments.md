@@ -56,8 +56,12 @@ python scripts/tools/gen_experiment_catalog.py
 | Capsule | Name | Tier | Engines | Suite | Sealed |
 |---|---|---|---|---|---|
 | [`af6ba593`](../sql_benchmarks/experiments/results/af6ba593/) | Connectivity cost at scale: psycopg vs ADBC vs connectorx to 10M (cross-over) | exploratory | postgres_transport | transport | ✓ |
+| [`014fb8f6`](../sql_benchmarks/experiments/results/014fb8f6/) | Cross-Engine Parquet Variant Read Matrix | verified | dfv, duckdb_1_5, duckdb_2_0 | variant_read | ✓ |
+| [`75e5b5b8`](../sql_benchmarks/experiments/results/75e5b5b8/) | DuckDB 2.0 Native VARIANT Storage Baseline | verified | duckdb_2_0 | variant_read | ✓ |
 | [`2f5c74e2`](../sql_benchmarks/experiments/results/2f5c74e2/) | Malloy Semantic Layer Tax | exploratory | duckdb, malloy | analytical_wall | ✓ |
 | [`fd3fa6a4`](../sql_benchmarks/experiments/results/fd3fa6a4/) | Malloy Semantic Layer Tax | — | duckdb, malloy | analytical_wall | ✓ |
+| [`d60c474a`](../sql_benchmarks/experiments/results/d60c474a/) | Parquet Variant Row-Group U-Curve Read Sweep | verified | dfv, duckdb_2_0 | variant_read | ✓ |
+| [`02c9a581`](../sql_benchmarks/experiments/results/02c9a581/) | Parquet Variant Row-Group U-Curve Write Sweep | verified | dfv | variant_write | ✓ |
 | [`1776d796`](../sql_benchmarks/experiments/results/1776d796/) | Parquet Variant Write Durability Spot-Check (fsync=true) | verified | dfv | variant_write | ✓ |
 | [`b833cf71`](../sql_benchmarks/experiments/results/b833cf71/) | Parquet Variant Write Durability Spot-Check (fsync=true) | verified | dfv | variant_write | ✓ |
 | [`c6fdb60a`](../sql_benchmarks/experiments/results/c6fdb60a/) | Parquet Variant Write Matrix | verified | dfv | variant_write | ✓ |
@@ -71,5 +75,5 @@ python scripts/tools/gen_experiment_catalog.py
 | [`b198363e`](../sql_benchmarks/experiments/results/b198363e/) | TPC-H Q3 Quack Validation | — | duckdb, quack, quack_pushdown | tpch | ✓ |
 | [`253e71ab`](../sql_benchmarks/experiments/results/253e71ab/) | — | — | duckdb_1_5, duckdb_2_0 | analytical_wall | ✓ |
 
-*15 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
+*19 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
 <!-- CATALOG:END -->

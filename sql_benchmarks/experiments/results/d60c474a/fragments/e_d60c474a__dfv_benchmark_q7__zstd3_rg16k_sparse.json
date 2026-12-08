@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "timestamp": "2026-12-07T17:44:17.463860",
+    "experiment_id": "d60c474a",
+    "dagster_run_id": "0f8e9c18-9785-460b-a4c5-aba487075037",
+    "engine": "dfv",
+    "asset": "e_d60c474a__dfv_benchmark_q7",
+    "partition": "zstd3_rg16k_sparse"
+  },
+  "metrics": {
+    "duration_seconds": 0.22933333333333333,
+    "durations_raw": [
+      0.176,
+      0.329,
+      0.183
+    ],
+    "replication_factor": 3
+  },
+  "parameters": {
+    "codec": "zstd3",
+    "row_group": "rg16k",
+    "shredding": "sparse"
+  }
+}

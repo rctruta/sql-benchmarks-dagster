@@ -1,0 +1,48 @@
+# experiment_id: 014fb8f6  (run conditions: metadata_014fb8f6.json)
+meta:
+  name: "Cross-Engine Parquet Variant Read Matrix"
+  tier: "verified"
+  description: >-
+    Cross-engine read benchmark comparing DataFusion Variant (dfv) against
+    DuckDB 1.5.3 (duckdb_1_5) and DuckDB 2.0.0 (duckdb_2_0) over the exact same
+    dfv-written Parquet Variant files (external Parquet scan on all engines).
+    Runs JSONBench Q1-Q5 plus diagnostic Q6 (sparse-shredded createdAt + text)
+    and Q7 (shredded filter + unshredded cid/rkey fallback) across codec,
+    row-group size, and shredding depth.
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader"
+  tables:
+    bluesky:
+      # Register read_parquet VIEW in DuckDB instead of materializing a native
+      # .duckdb table, so all engines scan the exact same Parquet Variant bytes.
+      external_parquet: true
+  paths:
+    # Export DFV_VARIANT_DIR before running, e.g.:
+    #   export DFV_VARIANT_DIR="$PWD/data/dfv_outputs"
+    bluesky: "${DFV_VARIANT_DIR}/bluesky_{codec}_{row_group}_{shredding}.parquet"
+
+definitions:
+  codec:
+    uncompressed: "uncompressed"
+    snappy: "snappy"
+    zstd3: "zstd3"
+  row_group:
+    rg64k: "rg64k"
+    rg256k: "rg256k"
+  shredding:
+    unshredded: "unshredded"
+    envelope: "envelope"
+    sparse: "sparse"
+
+execution:
+  test_suite: "variant_read"
+  replication: 3
+  engines:
+    - "dfv"
+    - "duckdb_1_5"
+    - "duckdb_2_0"
+  matrix:
+    codec: ["uncompressed", "snappy", "zstd3"]
+    row_group: ["rg64k", "rg256k"]
+    shredding: ["unshredded", "envelope", "sparse"]
