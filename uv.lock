@@ -3400,7 +3400,7 @@ wheels = [
 
 [[package]]
 name = "sqlbenchdag"
-version = "0.3.2"
+version = "0.3.3"
 source = { editable = "." }
 dependencies = [
     { name = "adbc-driver-manager" },

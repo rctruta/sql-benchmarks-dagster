@@ -111,10 +111,21 @@ def _cmd_project(projection: str, exp_id: str) -> int:
     return 0
 
 
-def _cmd_verify(target: str, as_json: bool = False) -> int:
+def _cmd_verify(
+    target: str,
+    as_json: bool = False,
+    repo: str = "rctruta/sql-benchmarks-dagster",
+    ref: str = "main",
+    offline: bool = False,
+) -> int:
     from .utils.verify import verify_capsule_target
 
-    res = verify_capsule_target(target)
+    res = verify_capsule_target(
+        target,
+        repo=repo,
+        ref=ref,
+        allow_remote=not offline,
+    )
     if as_json:
         print(json.dumps(res.to_dict(), indent=2))
     else:
@@ -155,15 +166,30 @@ def main():
 
     p_ver = sub.add_parser(
         "verify",
-        help="Verify a capsule's integrity.seal (and optional OTS proof) by path or 8-hex ID",
+        help="Verify a capsule's integrity.seal (and optional OTS proof) by 8-hex ID or local path",
     )
     p_ver.add_argument(
         "target",
         nargs="?",
         default=".",
-        help="Capsule directory path (default: '.') or 8-hex Experiment ID",
+        help="8-hex Experiment ID (verified locally or fetched from GitHub) or local capsule directory path (default: '.')",
     )
     p_ver.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    p_ver.add_argument(
+        "--repo",
+        default="rctruta/sql-benchmarks-dagster",
+        help="GitHub owner/repo for remote capsule fetch (default: rctruta/sql-benchmarks-dagster)",
+    )
+    p_ver.add_argument(
+        "--ref",
+        default="main",
+        help="Git branch or tag for remote capsule fetch (default: main)",
+    )
+    p_ver.add_argument(
+        "--offline",
+        action="store_true",
+        help="Disable GitHub fallback when the capsule ID is not found locally",
+    )
 
     args = parser.parse_args()
     if args.cmd == "run":
@@ -171,7 +197,15 @@ def main():
     elif args.cmd == "project":
         sys.exit(_cmd_project(args.projection, args.exp_id))
     elif args.cmd == "verify":
-        sys.exit(_cmd_verify(args.target, as_json=args.as_json))
+        sys.exit(
+            _cmd_verify(
+                args.target,
+                as_json=args.as_json,
+                repo=args.repo,
+                ref=args.ref,
+                offline=args.offline,
+            )
+        )
 
 
 if __name__ == "__main__":

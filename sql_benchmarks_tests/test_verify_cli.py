@@ -112,3 +112,72 @@ def test_compute_seal_is_invariant_to_filesystem_dir_order_and_supports_legacy(
     res_tampered = verify_capsule_target(str(cap))
     assert res_tampered.valid is False
     assert res_tampered.integrity_ok is False
+
+
+def _build_tarball_from_capsule(cap_dir: Path, exp_id: str, extra_members=None) -> bytes:
+    import io
+    import tarfile
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for p in sorted(cap_dir.rglob("*")):
+            if p.is_file():
+                rel = p.relative_to(cap_dir).as_posix()
+                arcname = f"repo-main/sql_benchmarks/experiments/results/{exp_id}/{rel}"
+                tf.add(p, arcname=arcname)
+        for info, data in (extra_members or []):
+            tf.addfile(info, io.BytesIO(data) if data is not None else None)
+    return buf.getvalue()
+
+
+def test_verify_fetches_remote_capsule_when_absent_locally(tmp_path: Path, monkeypatch) -> None:
+    """Zero-clone UX: bare 8-hex ID not present locally fetches from GitHub archive,
+    verifies SHA-256 seal, and detects tampering, TarSlip, or --offline."""
+    import tarfile
+    from sql_benchmarks.utils import verify as verify_mod
+
+    cap = _make_sealed_capsule(tmp_path / "upstream", "75e5b5b8")
+    good_tar = _build_tarball_from_capsule(cap, "75e5b5b8")
+
+    empty_results = tmp_path / "empty_results"
+    empty_results.mkdir()
+
+    monkeypatch.setattr(verify_mod, "_download_github_archive", lambda repo, ref: good_tar)
+
+    res = verify_capsule_target("75e5b5b8", results_dir=str(empty_results))
+    assert res.valid is True
+    assert res.integrity_ok is True
+    assert res.source == "github:rctruta/sql-benchmarks-dagster@main"
+    assert any("FETCHED" in m for m in res.messages)
+
+    # --offline (allow_remote=False) must NOT hit network
+    called = []
+    monkeypatch.setattr(
+        verify_mod,
+        "_download_github_archive",
+        lambda repo, ref: called.append((repo, ref)) or good_tar,
+    )
+    res_off = verify_capsule_target("75e5b5b8", results_dir=str(empty_results), allow_remote=False)
+    assert res_off.valid is False
+    assert called == []
+
+    # Actionable hint when user pastes legacy `path/to/<8hex>` verbatim
+    res_hint = verify_capsule_target("path/to/75e5b5b8", results_dir=str(empty_results))
+    assert res_hint.valid is False
+    assert any("uvx sqlbenchdag verify 75e5b5b8" in m for m in res_hint.messages)
+
+    # TarSlip traversal inside archive must be rejected
+    evil = tarfile.TarInfo(name="repo-main/sql_benchmarks/experiments/results/75e5b5b8/../../evil.txt")
+    evil.size = 4
+    evil_tar = _build_tarball_from_capsule(cap, "75e5b5b8", extra_members=[(evil, b"boom")])
+    monkeypatch.setattr(verify_mod, "_download_github_archive", lambda repo, ref: evil_tar)
+    res_evil = verify_capsule_target("75e5b5b8", results_dir=str(empty_results))
+    assert res_evil.valid is False
+    assert any("Unsafe archive member" in m for m in res_evil.messages)
+
+    # Invalid repo/ref rejected cleanly
+    res_bad_repo = verify_capsule_target(
+        "75e5b5b8", results_dir=str(empty_results), repo="../evil", ref="main"
+    )
+    assert res_bad_repo.valid is False
+    assert any("Invalid GitHub repository" in m for m in res_bad_repo.messages)

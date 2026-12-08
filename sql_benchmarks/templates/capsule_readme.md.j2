@@ -77,14 +77,25 @@
 | [`{{ art.label }}`](./{{ art.rel_path }}) | {{ art.description }} |
 {% endfor %}
 
-## Reproduce & Verify
+## Verify & Reproduce
 
-Verify this capsule's byte-level integrity seal (and OpenTimestamps proof, if present) from **any directory** without a repository checkout or virtual environment:
+### Verify integrity (zero install, zero clone)
+
+Verify this capsule's byte-level SHA-256 integrity seal (and OpenTimestamps proof, if present) from **any directory** without cloning the repository or creating a virtual environment:
 
 ```bash
-# Standalone (zero install, any working directory):
+# Standalone (fetches published capsule directly from GitHub when not found locally):
 {{ card.verify_command }}
 
-# Or, if sqlbenchdag is already installed:
+# Or, inside a local checkout / installed environment:
 sqlbench verify {{ card.experiment_id }}
+```
+
+### Reproduce (re-run this experiment locally)
+
+```bash
+git clone https://github.com/rctruta/sql-benchmarks-dagster.git
+cd sql-benchmarks-dagster
+./setup.sh && source .venv/bin/activate
+./run.sh sql_benchmarks/experiments/results/{{ card.experiment_id }}/experiment_config.yaml --auto
 ```

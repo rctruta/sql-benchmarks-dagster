@@ -3,7 +3,7 @@
   "name": "io.github.rctruta/sqlbenchdag",
   "title": "SQL Benchmarks Lab",
   "description": "Query pre-computed SQL engine benchmarks. Runs standalone, no server setup required.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "websiteUrl": "https://github.com/rctruta/sql-benchmarks-dagster",
   "repository": {
     "url": "https://github.com/rctruta/sql-benchmarks-dagster",
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "sqlbenchdag",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
