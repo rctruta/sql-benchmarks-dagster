@@ -51,7 +51,7 @@ flowchart TD
 
     ENG --> SEAL["Capsule Finalizer & Sealer<br/>Pydantic README.md + CSV + raw JSON fragments<br/>+ canonical SHA-256 integrity.seal"]
 
-    SEAL --> CLI["CLI Verification<br/>sqlbench verify / uvx sqlbenchdag verify"]
+    SEAL --> CLI["CLI Verify & Plot<br/>sqlbench verify / sqlbench plot (uvx)"]
     SEAL --> API["FastAPI REST Surface<br/>/v1/catalog, /v1/results, /v1/projections"]
     API --> MCP["Standalone MCP Server<br/>sqlbench-mcp (14 tools, in-process ASGI)"]
 ```
@@ -79,11 +79,15 @@ flowchart TD
 - **Docker** (only needed for containerized engines such as PostgreSQL and TypeDB — *not* required for DuckDB or `dfv`)
 - **DataFusion Variant (`dfv`) binary** *(optional, for `variant_write` / `variant_read` suites)*: build `dfv` in release mode from `datafusion-contrib/datafusion-variant` and export `DFV_BIN=/path/to/dfv` (or put `dfv` on `PATH`).
 
-### 1. Zero-Install Verification & MCP (via `uvx` / PyPI)
+### 1. Zero-Install Verification, Plotting & MCP (via `uvx` / PyPI)
 
 ```bash
-# Verify any local capsule directory from anywhere (no repo checkout or venv):
-uvx sqlbenchdag verify path/to/<capsule_id>
+# Verify any published capsule directly from GitHub (no repo clone or venv):
+uvx sqlbenchdag verify 75e5b5b8
+
+# Generate a publication-grade figure from any published or local capsule:
+uvx sqlbenchdag plot c6fdb60a -o ./figures/
+uvx sqlbenchdag plot --compare 014fb8f6 75e5b5b8 --partition snappy_rg64k_sparse -o ./figures/
 
 # Run the standalone MCP server over stdio (used by .mcp.json / MCP Registry):
 uvx sqlbench-mcp

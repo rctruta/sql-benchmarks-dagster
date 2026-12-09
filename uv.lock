@@ -3418,6 +3418,7 @@ dependencies = [
     { name = "httpx" },
     { name = "jinja2" },
     { name = "litellm" },
+    { name = "matplotlib" },
     { name = "modal" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -3440,7 +3441,6 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "dagster-webserver" },
-    { name = "matplotlib" },
     { name = "pytest" },
     { name = "python-dotenv" },
     { name = "rich" },
@@ -3469,7 +3469,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "jinja2" },
     { name = "litellm" },
-    { name = "matplotlib", marker = "extra == 'dev'" },
+    { name = "matplotlib" },
     { name = "modal", specifier = ">=1.5.3" },
     { name = "numpy" },
     { name = "pandas" },

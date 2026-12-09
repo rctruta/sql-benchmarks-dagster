@@ -17,6 +17,11 @@ Subcommands:
                                        any working directory. Accepts a capsule
                                        directory path (default '.') or an 8-hex
                                        Experiment ID.
+  sqlbench plot <id_or_path> [...]     Generate publication-ready figures from
+                                       one or more sealed/local capsules (auto-
+                                       detects scaling, write, sweep, or bars;
+                                       pass --compare to overlay capsules or
+                                       --all to plot every sealed capsule).
 
 Legacy invocation preserved: `sqlbench <target>` (no subcommand) behaves
 exactly like `sqlbench run <target>` — this is what `run.sh` calls.
@@ -31,7 +36,7 @@ from .constants import EXPERIMENTS_DIR, EXPERIMENT_EXTENSIONS, PROCESSED_SUFFIX
 
 # Known subcommands. Anything not in this set falls through to the legacy
 # "positional target" behavior so `sqlbench <file>` keeps working.
-SUBCOMMANDS = {"run", "project", "verify"}
+SUBCOMMANDS = {"run", "project", "verify", "plot"}
 
 
 def _is_safe_path(path: str, base: str) -> bool:
@@ -134,6 +139,92 @@ def _cmd_verify(
     return 0 if res.valid else 1
 
 
+def _cmd_plot(
+    targets: list[str],
+    *,
+    out: str = "figures",
+    kind: str = "auto",
+    compare: bool = False,
+    plot_all: bool = False,
+    partitions: list[str] | None = None,
+    queries: list[str] | None = None,
+    engines: list[str] | None = None,
+    stat: str = "median",
+    log_y: str = "auto",
+    fmt: str = "png",
+    dpi: int = 220,
+    title: str | None = None,
+    results_dir: str | None = None,
+    repo: str = "rctruta/sql-benchmarks-dagster",
+    ref: str = "main",
+    offline: bool = False,
+    verify_seal: bool = False,
+) -> int:
+    from .plotting import discover_capsules, plot_capsule, plot_comparison
+
+    resolved_targets = list(targets)
+    if plot_all:
+        discovered = discover_capsules(results_dir=results_dir, sealed_only=True)
+        for cid in discovered:
+            if cid not in resolved_targets:
+                resolved_targets.append(cid)
+
+    if not resolved_targets:
+        print(
+            "[ERROR] Provide one or more capsule IDs/paths, or pass --all to plot "
+            "all sealed capsules.",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        if compare:
+            saved = plot_comparison(
+                resolved_targets,
+                out,
+                partitions=partitions,
+                queries=queries,
+                engines=engines,
+                stat=stat,
+                log_y=log_y,
+                fmt=fmt,
+                dpi=dpi,
+                title=title,
+                results_dir=results_dir,
+                repo=repo,
+                ref=ref,
+                allow_remote=not offline,
+                verify_seal=verify_seal,
+            )
+            print(f"wrote {saved}")
+            return 0
+
+        for target in resolved_targets:
+            saved = plot_capsule(
+                target,
+                out,
+                kind=kind,
+                partitions=partitions,
+                queries=queries,
+                engines=engines,
+                stat=stat,
+                log_y=log_y,
+                fmt=fmt,
+                dpi=dpi,
+                title=title,
+                results_dir=results_dir,
+                repo=repo,
+                ref=ref,
+                allow_remote=not offline,
+                verify_seal=verify_seal,
+            )
+            print(f"wrote {saved}")
+        return 0
+    except Exception as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+
 def main():
     # Backwards-compat: `sqlbench <target> [--auto]` (no subcommand) still
     # runs the target. Preserves `./run.sh` and any external callers that
@@ -191,6 +282,109 @@ def main():
         help="Disable GitHub fallback when the capsule ID is not found locally",
     )
 
+    p_plot = sub.add_parser(
+        "plot",
+        help="Generate standard figures from one or more sealed/local capsules",
+    )
+    p_plot.add_argument(
+        "targets",
+        nargs="*",
+        help="One or more 8-hex Experiment IDs (local or fetched from GitHub) or capsule directory paths",
+    )
+    p_plot.add_argument(
+        "-o",
+        "--out",
+        default="figures",
+        help="Output directory or explicit file path (.png/.svg/.pdf) (default: ./figures)",
+    )
+    p_plot.add_argument(
+        "--kind",
+        choices=["auto", "scaling", "write", "sweep", "bars"],
+        default="auto",
+        help="Chart type (default: auto-detected from capsule shape)",
+    )
+    p_plot.add_argument(
+        "--compare",
+        action="store_true",
+        help="Overlay multiple capsules into a single comparison figure instead of one figure per capsule",
+    )
+    p_plot.add_argument(
+        "--all",
+        action="store_true",
+        dest="plot_all",
+        help="Discover and plot all sealed capsules in RESULTS_DIR",
+    )
+    p_plot.add_argument(
+        "--partition",
+        action="append",
+        dest="partitions",
+        help="Filter to specific partition(s) (repeatable)",
+    )
+    p_plot.add_argument(
+        "--query",
+        action="append",
+        dest="queries",
+        help="Filter to specific query name(s) (repeatable)",
+    )
+    p_plot.add_argument(
+        "--engine",
+        action="append",
+        dest="engines",
+        help="Filter to specific engine(s) (repeatable)",
+    )
+    p_plot.add_argument(
+        "--stat",
+        choices=["median", "mean"],
+        default="median",
+        help="Summary statistic across replications (default: median)",
+    )
+    p_plot.add_argument(
+        "--log-y",
+        choices=["auto", "always", "never"],
+        default="auto",
+        help="Y-axis log scaling policy for bar/sweep charts (default: auto)",
+    )
+    p_plot.add_argument(
+        "--format",
+        choices=["png", "svg", "pdf"],
+        default="png",
+        dest="fmt",
+        help="Output image format when --out is a directory (default: png)",
+    )
+    p_plot.add_argument(
+        "--dpi",
+        type=int,
+        default=220,
+        help="Output DPI for raster formats (default: 220)",
+    )
+    p_plot.add_argument("--title", default=None, help="Override figure title")
+    p_plot.add_argument(
+        "--results-dir",
+        default=None,
+        help="Override local RESULTS_DIR for 8-hex ID resolution and --all discovery",
+    )
+    p_plot.add_argument(
+        "--repo",
+        default="rctruta/sql-benchmarks-dagster",
+        help="GitHub owner/repo for remote capsule fetch (default: rctruta/sql-benchmarks-dagster)",
+    )
+    p_plot.add_argument(
+        "--ref",
+        default="main",
+        help="Git branch or tag for remote capsule fetch (default: main)",
+    )
+    p_plot.add_argument(
+        "--offline",
+        action="store_true",
+        help="Disable GitHub fallback when a capsule ID is not found locally",
+    )
+    p_plot.add_argument(
+        "--verify",
+        action="store_true",
+        dest="verify_seal",
+        help="Verify each capsule's integrity.seal before plotting",
+    )
+
     args = parser.parse_args()
     if args.cmd == "run":
         sys.exit(_cmd_run(args.target, args.auto))
@@ -204,6 +398,29 @@ def main():
                 repo=args.repo,
                 ref=args.ref,
                 offline=args.offline,
+            )
+        )
+    elif args.cmd == "plot":
+        sys.exit(
+            _cmd_plot(
+                args.targets,
+                out=args.out,
+                kind=args.kind,
+                compare=args.compare,
+                plot_all=args.plot_all,
+                partitions=args.partitions,
+                queries=args.queries,
+                engines=args.engines,
+                stat=args.stat,
+                log_y=args.log_y,
+                fmt=args.fmt,
+                dpi=args.dpi,
+                title=args.title,
+                results_dir=args.results_dir,
+                repo=args.repo,
+                ref=args.ref,
+                offline=args.offline,
+                verify_seal=args.verify_seal,
             )
         )
 
