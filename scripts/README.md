@@ -22,4 +22,4 @@ Auxiliary tooling — nothing here is required by the core Dagster execution har
 - `verify_malloy_equivalence.py` — cross-dialect row-for-row equivalence gate between DuckDB SQL and Malloy (`analytical_wall`)
 - `verify_portability.py` — local environment & Dagster definition portability audit
 - `publish_capsule.py`, `remove_capsule.py`, `timestamp_capsule.py`, `upgrade_capsule.py`, `backfill_queries.py` — published capsule lifecycle utilities
-- `check_deps.py`, `check_taxonomy.py`, `check_wheel.py`, `check_server_manifest.py`, `smoke_published_mcp.py` — CI & release contract guards
+- `check_deps.py`, `check_taxonomy.py`, `check_wheel.py`, `check_server_manifest.py`, `sync_release_version.py`, `smoke_published_mcp.py` — CI & release contract guards
