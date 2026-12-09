@@ -92,6 +92,10 @@ def test_rejects_invalid_or_traversal_experiment_id_and_template_name():
         assert "error" in res_c1 and "Invalid experiment_id" in res_c1["error"]
         res_c2 = _call(server.compare_experiments, "da65c7db", bad_id)
         assert "error" in res_c2 and "Invalid experiment_id" in res_c2["error"]
+        res_p1 = _call(server.plot_capsule, bad_id)
+        assert "error" in res_p1 and "Invalid experiment_id" in res_p1["error"]
+        res_p2 = _call(server.plot_capsule, "da65c7db", compare_with_id=bad_id)
+        assert "error" in res_p2 and "Invalid experiment_id" in res_p2["error"]
 
     for bad_name in ("../../etc/passwd", "a/b", "foo?bar=1", "..", ""):
         res_t = _call(server.get_template, bad_name)
@@ -126,3 +130,25 @@ def test_remote_get_closes_async_client_and_handles_non_json_error(monkeypatch):
     out = _call(server.list_categories)
     assert closed == [True], "Remote httpx.AsyncClient must be closed via async with"
     assert "error" in out and out["status_code"] == 502
+
+
+def test_mcp_plot_capsule_returns_in_memory_png_single_and_compare():
+    from fastmcp.utilities.types import Image
+
+    single = _call(server.plot_capsule, "1776d796")
+    assert isinstance(single, Image), single
+    assert single.data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(single.data) > 4_000
+
+    overlay = _call(
+        server.plot_capsule,
+        "014fb8f6",
+        compare_with_id="75e5b5b8",
+        partition="snappy_rg64k_sparse",
+    )
+    assert isinstance(overlay, Image), overlay
+    assert overlay.data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(overlay.data) > 4_000
+
+    bad_kind = _call(server.plot_capsule, "1776d796", kind="pie")
+    assert isinstance(bad_kind, dict) and "error" in bad_kind

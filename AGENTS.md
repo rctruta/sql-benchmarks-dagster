@@ -66,8 +66,10 @@ uvx sqlbenchdag plot <capsule_id> -o ./figures/
 From Python (inside or outside the repo):
 
 ```python
-from sql_benchmarks.plotting import load_capsule, plot_capsule, plot_comparison
+from sql_benchmarks.plotting import load_capsule, plot_capsule, plot_comparison, render_capsule_bytes
 ```
+
+From MCP (`sqlbench-mcp`), call the read-only `plot_capsule(experiment_id, compare_with_id=...)` tool to receive an inline PNG chart (`ImageContent`) directly with zero disk writes.
 
 ---
 

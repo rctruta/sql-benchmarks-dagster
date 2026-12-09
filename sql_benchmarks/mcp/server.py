@@ -35,11 +35,13 @@ Environment variables:
                     submit experiments (see below).
     SB_MCP_PORT     Port for --transport http (default: 8765)
 """
+import asyncio
 import os
 import re
 
 import httpx
 from fastmcp import FastMCP
+from fastmcp.utilities.types import Image
 
 _EXP_ID_RE = re.compile(r"^[0-9a-f]{8}$")
 _TEMPLATE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -393,6 +395,69 @@ async def get_capsule_readme(experiment_id: str) -> dict:
     if err := _validate_experiment_id(experiment_id):
         return err
     return await _get(f"/v1/results/{experiment_id}/readme")
+
+
+@mcp.tool()
+async def plot_capsule(
+    experiment_id: str,
+    compare_with_id: str | None = None,
+    kind: str = "auto",
+    partition: str | None = None,
+    stat: str = "median",
+    log_y: str = "auto",
+) -> Image | dict:
+    """
+    Render a publication-grade PNG chart strictly in memory (zero disk writes)
+    for a sealed or local capsule — or overlay two capsules when
+    ``compare_with_id`` is provided.
+
+    Auto-detects the chart shape (``scaling``, ``write``, ``sweep``, or ``bars``)
+    directly from the capsule's standardized fragments. Returns inline MCP
+    ``ImageContent`` (PNG) so clients can inspect the chart immediately.
+
+    Args:
+        experiment_id: 8-character lowercase hex experiment ID.
+        compare_with_id: Optional second 8-character lowercase hex ID to overlay
+            side-by-side (e.g. external Parquet ``014fb8f6`` vs native ``75e5b5b8``).
+        kind: Chart type — ``"auto"``, ``"scaling"``, ``"write"``, ``"sweep"``, or ``"bars"``.
+        partition: Optional partition filter (e.g. ``"snappy_rg64k_sparse"``).
+        stat: Summary statistic across replications — ``"median"`` or ``"mean"``.
+        log_y: Y-axis log scaling policy — ``"auto"``, ``"always"``, or ``"never"``.
+    """
+    if err := _validate_experiment_id(experiment_id):
+        return err
+    if compare_with_id is not None:
+        if err := _validate_experiment_id(compare_with_id):
+            return err
+
+    from sql_benchmarks.plotting import render_capsule_bytes, render_comparison_bytes
+
+    partitions = [partition] if partition else None
+    try:
+        if compare_with_id is not None:
+            png_bytes = await asyncio.to_thread(
+                render_comparison_bytes,
+                [experiment_id, compare_with_id],
+                partitions=partitions,
+                stat=stat,
+                log_y=log_y,
+                fmt="png",
+                dpi=160,
+            )
+        else:
+            png_bytes, _ = await asyncio.to_thread(
+                render_capsule_bytes,
+                experiment_id,
+                kind=kind,
+                partitions=partitions,
+                stat=stat,
+                log_y=log_y,
+                fmt="png",
+                dpi=160,
+            )
+        return Image(data=png_bytes, format="png")
+    except Exception as exc:
+        return {"error": f"Failed to render capsule figure: {exc}"}
 
 
 

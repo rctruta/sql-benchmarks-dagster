@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import glob
+import io
 import json
 import math
 import os
@@ -938,9 +939,8 @@ def _render_bars(
     return fig
 
 
-def plot_capsule(
+def _build_capsule_figure(
     target: str,
-    out: str | Path,
     *,
     kind: str = "auto",
     partitions: Optional[Sequence[str]] = None,
@@ -956,8 +956,7 @@ def plot_capsule(
     ref: str = DEFAULT_CAPSULE_REF,
     allow_remote: bool = True,
     verify_seal: bool = False,
-) -> Path:
-    """Render a publication-grade figure from a single capsule and return the saved path."""
+):
     if kind not in _VALID_KINDS:
         raise ValueError(f"Unsupported kind {kind!r}; expected one of {sorted(_VALID_KINDS)}")
     if stat not in _VALID_STATS:
@@ -989,25 +988,62 @@ def plot_capsule(
         fig = _render_sweep(data, stat=stat, log_y=log_y, title=title, dpi=dpi)
     else:
         fig = _render_bars(data, stat=stat, log_y=log_y, title=title, dpi=dpi)
+    return fig, data, resolved_kind, fmt_clean
 
-    out_path = Path(out)
-    if out_path.suffix.lower().lstrip(".") in _SUPPORTED_FORMATS:
-        final_path = out_path
-        final_path.parent.mkdir(parents=True, exist_ok=True)
-    else:
-        out_path.mkdir(parents=True, exist_ok=True)
-        final_path = out_path / f"{data.exp_id}_{resolved_kind}.{fmt_clean}"
 
+def render_capsule_bytes(
+    target: str,
+    *,
+    kind: str = "auto",
+    partitions: Optional[Sequence[str]] = None,
+    queries: Optional[Sequence[str]] = None,
+    engines: Optional[Sequence[str]] = None,
+    stat: str = "median",
+    log_y: str = "auto",
+    fmt: str = "png",
+    dpi: int = 160,
+    title: Optional[str] = None,
+    results_dir: Optional[str] = None,
+    repo: str = DEFAULT_CAPSULE_REPO,
+    ref: str = DEFAULT_CAPSULE_REF,
+    allow_remote: bool = True,
+    verify_seal: bool = False,
+) -> Tuple[bytes, str]:
+    """Render a single capsule figure strictly in memory (zero disk writes).
+
+    Returns ``(image_bytes, resolved_kind)``. Ideal for read-only MCP tools and HTTP APIs.
+    """
+    fig, _, resolved_kind, fmt_clean = _build_capsule_figure(
+        target,
+        kind=kind,
+        partitions=partitions,
+        queries=queries,
+        engines=engines,
+        stat=stat,
+        log_y=log_y,
+        fmt=fmt,
+        dpi=dpi,
+        title=title,
+        results_dir=results_dir,
+        repo=repo,
+        ref=ref,
+        allow_remote=allow_remote,
+        verify_seal=verify_seal,
+    )
     plt, _, _ = _import_matplotlib()
-    fig.savefig(final_path, dpi=dpi)
-    plt.close(fig)
-    return final_path
+    buf = io.BytesIO()
+    try:
+        fig.savefig(buf, format=fmt_clean, dpi=dpi)
+    finally:
+        plt.close(fig)
+    return buf.getvalue(), resolved_kind
 
 
-def plot_comparison(
-    targets: Sequence[str],
+def plot_capsule(
+    target: str,
     out: str | Path,
     *,
+    kind: str = "auto",
     partitions: Optional[Sequence[str]] = None,
     queries: Optional[Sequence[str]] = None,
     engines: Optional[Sequence[str]] = None,
@@ -1022,9 +1058,63 @@ def plot_comparison(
     allow_remote: bool = True,
     verify_seal: bool = False,
 ) -> Path:
-    """Overlay two or more capsules side-by-side on shared queries or partitions."""
+    """Render a publication-grade figure from a single capsule and return the saved path."""
+    fig, data, resolved_kind, fmt_clean = _build_capsule_figure(
+        target,
+        kind=kind,
+        partitions=partitions,
+        queries=queries,
+        engines=engines,
+        stat=stat,
+        log_y=log_y,
+        fmt=fmt,
+        dpi=dpi,
+        title=title,
+        results_dir=results_dir,
+        repo=repo,
+        ref=ref,
+        allow_remote=allow_remote,
+        verify_seal=verify_seal,
+    )
+    out_path = Path(out)
+    if out_path.suffix.lower().lstrip(".") in _SUPPORTED_FORMATS:
+        final_path = out_path
+        final_path.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        out_path.mkdir(parents=True, exist_ok=True)
+        final_path = out_path / f"{data.exp_id}_{resolved_kind}.{fmt_clean}"
+
+    plt, _, _ = _import_matplotlib()
+    try:
+        fig.savefig(final_path, dpi=dpi)
+    finally:
+        plt.close(fig)
+    return final_path
+
+
+def _build_comparison_figure(
+    targets: Sequence[str],
+    *,
+    partitions: Optional[Sequence[str]] = None,
+    queries: Optional[Sequence[str]] = None,
+    engines: Optional[Sequence[str]] = None,
+    stat: str = "median",
+    log_y: str = "auto",
+    fmt: str = "png",
+    dpi: int = 220,
+    title: Optional[str] = None,
+    results_dir: Optional[str] = None,
+    repo: str = DEFAULT_CAPSULE_REPO,
+    ref: str = DEFAULT_CAPSULE_REF,
+    allow_remote: bool = True,
+    verify_seal: bool = False,
+):
     if len(targets) < 2:
         raise ValueError("plot_comparison requires at least 2 capsule targets.")
+    if stat not in _VALID_STATS:
+        raise ValueError(f"Unsupported stat {stat!r}; expected one of {sorted(_VALID_STATS)}")
+    if log_y not in _VALID_LOG_Y:
+        raise ValueError(f"Unsupported log_y {log_y!r}; expected one of {sorted(_VALID_LOG_Y)}")
     fmt_clean = fmt.lower().lstrip(".")
     if fmt_clean not in _SUPPORTED_FORMATS:
         raise ValueError(f"Unsupported format {fmt!r}; expected one of {sorted(_SUPPORTED_FORMATS)}")
@@ -1153,7 +1243,87 @@ def plot_comparison(
     sub = "Sources: " + ", ".join(f"{d.exp_id} ({d.name})" for d in datasets)
     fig.suptitle(f"{main_title}\n{sub}", fontsize=11.5, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.86])
+    return fig, ids_joined, fmt_clean
 
+
+def render_comparison_bytes(
+    targets: Sequence[str],
+    *,
+    partitions: Optional[Sequence[str]] = None,
+    queries: Optional[Sequence[str]] = None,
+    engines: Optional[Sequence[str]] = None,
+    stat: str = "median",
+    log_y: str = "auto",
+    fmt: str = "png",
+    dpi: int = 160,
+    title: Optional[str] = None,
+    results_dir: Optional[str] = None,
+    repo: str = DEFAULT_CAPSULE_REPO,
+    ref: str = DEFAULT_CAPSULE_REF,
+    allow_remote: bool = True,
+    verify_seal: bool = False,
+) -> bytes:
+    """Render a multi-capsule comparison figure strictly in memory (zero disk writes)."""
+    fig, _, fmt_clean = _build_comparison_figure(
+        targets,
+        partitions=partitions,
+        queries=queries,
+        engines=engines,
+        stat=stat,
+        log_y=log_y,
+        fmt=fmt,
+        dpi=dpi,
+        title=title,
+        results_dir=results_dir,
+        repo=repo,
+        ref=ref,
+        allow_remote=allow_remote,
+        verify_seal=verify_seal,
+    )
+    plt, _, _ = _import_matplotlib()
+    buf = io.BytesIO()
+    try:
+        fig.savefig(buf, format=fmt_clean, dpi=dpi)
+    finally:
+        plt.close(fig)
+    return buf.getvalue()
+
+
+def plot_comparison(
+    targets: Sequence[str],
+    out: str | Path,
+    *,
+    partitions: Optional[Sequence[str]] = None,
+    queries: Optional[Sequence[str]] = None,
+    engines: Optional[Sequence[str]] = None,
+    stat: str = "median",
+    log_y: str = "auto",
+    fmt: str = "png",
+    dpi: int = 220,
+    title: Optional[str] = None,
+    results_dir: Optional[str] = None,
+    repo: str = DEFAULT_CAPSULE_REPO,
+    ref: str = DEFAULT_CAPSULE_REF,
+    allow_remote: bool = True,
+    verify_seal: bool = False,
+) -> Path:
+    """Overlay two or more capsules side-by-side on shared queries or partitions."""
+    fig, ids_joined, fmt_clean = _build_comparison_figure(
+        targets,
+        partitions=partitions,
+        queries=queries,
+        engines=engines,
+        stat=stat,
+        log_y=log_y,
+        fmt=fmt,
+        dpi=dpi,
+        title=title,
+        results_dir=results_dir,
+        repo=repo,
+        ref=ref,
+        allow_remote=allow_remote,
+        verify_seal=verify_seal,
+    )
     out_path = Path(out)
     if out_path.suffix.lower().lstrip(".") in _SUPPORTED_FORMATS:
         final_path = out_path
@@ -1162,8 +1332,11 @@ def plot_comparison(
         out_path.mkdir(parents=True, exist_ok=True)
         final_path = out_path / f"compare_{ids_joined}.{fmt_clean}"
 
-    fig.savefig(final_path, dpi=dpi)
-    plt.close(fig)
+    plt, _, _ = _import_matplotlib()
+    try:
+        fig.savefig(final_path, dpi=dpi)
+    finally:
+        plt.close(fig)
     return final_path
 
 
@@ -1180,4 +1353,6 @@ __all__ = [
     "plot_capsule",
     "plot_comparison",
     "query_sort_key",
+    "render_capsule_bytes",
+    "render_comparison_bytes",
 ]
