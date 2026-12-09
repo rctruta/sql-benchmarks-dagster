@@ -33,15 +33,41 @@ If none of these boundaries was crossed, leave the README untouched.
 1. **Filesystem + CLI** (zero infrastructure): write a YAML config, run it, read the capsule.
 2. **REST API** (`python serve.py`, then `http://localhost:8000/docs`): catalog, results,
    cross-engine comparison, engine recommendation, async experiment submission.
-3. **MCP server, this checkout** (`python mcp_server.py`): the same capabilities as
-   native tools for MCP-capable agents. Requires the REST API to be running — it is
-   an HTTP client against `SB_API_BASE`, default `http://localhost:8000`.
-   *(Note: This repository is natively Agent-Ready. It ships a `claude.json` configuration, meaning Claude Code will automatically mount the MCP server upon entering the directory.)*
-4. **MCP server, installed** (`uvx --from sqlbenchdag sqlbench-mcp`): the published
-   entry point, `sql_benchmarks.mcp.server`. **No REST API and no setup** — it reads
-   the committed capsules directly, so a cold install answers questions about
-   pre-computed results in one command. This is the path anyone outside this
-   repository uses; the two servers are separate code with separate requirements.
+3. **MCP server, this checkout** (`python mcp_server.py` or `sqlbench-mcp`): mounts the
+   FastAPI read surface in-process over ASGI by default (zero background API server
+   required). Set `SB_API_BASE=http://localhost:8000` only when proxying to a running
+   REST API for async experiment submission.
+   *(Note: This repository ships `.mcp.json` so MCP-capable agents can mount the server automatically.)*
+4. **MCP server, installed** (`uvx sqlbench-mcp`): the published entry point,
+   `sql_benchmarks.mcp.server`. **No REST API and no setup** — answers questions about
+   published capsules directly via `uvx`.
+
+---
+
+## Standard figure generation & capsule verification (CLI / Python API)
+
+Do **not** write ad-hoc one-off plotting scripts for standard capsules. Use the packaged
+figure generator (`sql_benchmarks.plotting`) and integrity verifier (`sql_benchmarks.utils.verify`),
+both callable from **any working directory** against local paths, local 8-hex IDs, or published
+capsules fetched directly from GitHub:
+
+```bash
+# Verify a capsule's canonical SHA-256 integrity seal (and optional OTS proof):
+sqlbench verify <capsule_id>
+uvx sqlbenchdag verify <capsule_id>
+
+# Generate standard publication figures (auto-detects scaling, write, sweep, or bars):
+sqlbench plot <capsule_id> [<capsule_id> ...] -o ./figures/
+sqlbench plot --compare <id1> <id2> --partition <part> -o ./figures/
+sqlbench plot --all -o scratch/figures/
+uvx sqlbenchdag plot <capsule_id> -o ./figures/
+```
+
+From Python (inside or outside the repo):
+
+```python
+from sql_benchmarks.plotting import load_capsule, plot_capsule, plot_comparison
+```
 
 ---
 
