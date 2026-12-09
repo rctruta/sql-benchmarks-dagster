@@ -3,7 +3,7 @@ meta:
   name: Malloy Semantic Layer Tax
   description: 'What does the Malloy Publisher semantic layer cost over raw DuckDB?
     Identical seeded data and semantically equivalent queries (equivalence enforced
-    by scripts/verify_malloy_equivalence.py) on analytical_wall across three scales.
+    by scripts/dev/verify_malloy_equivalence.py) on analytical_wall across three scales.
     duckdb vs malloy isolates compile + REST + server execution — the semantic-layer
     tax, in the same experimental shape as the Quack protocol-tax study (2ed50e23).'
 dataset:

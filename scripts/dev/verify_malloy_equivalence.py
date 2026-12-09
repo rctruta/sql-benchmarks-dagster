@@ -8,7 +8,7 @@ matching the queries' own ROUND(2)).
 
 Usage:
   docker compose -f infrastructure/malloy/docker-compose.yml up -d
-  python scripts/verify_malloy_equivalence.py <parquet_file> <partition_key>
+  python scripts/dev/verify_malloy_equivalence.py <parquet_file> <partition_key>
 
 Exits non-zero on any mismatch: run it before trusting any duckdb-vs-malloy
 capsule, and after any edit to either dialect file.
@@ -18,7 +18,7 @@ import sys
 
 import duckdb
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
 from sql_benchmarks.resources.malloy_client import MalloyClient  # noqa: E402
