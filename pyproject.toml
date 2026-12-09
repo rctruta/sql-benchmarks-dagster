@@ -1,6 +1,6 @@
 [project]
 name = "sqlbenchdag"
-version = "0.3.3"
+version = "0.4.0"
 description = "A reproducible, content-addressed SQL engine benchmarking laboratory."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

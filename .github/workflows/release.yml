@@ -34,6 +34,14 @@ jobs:
       - name: Install build tools
         run: python -m pip install --upgrade pip build
 
+      # Derive the distribution version from the pushed git tag (vX.Y.Z) so
+      # releasing from GitHub Releases UI or `git tag` never fails PyPI with
+      # "400 File already exists" due to a forgotten manual version bump.
+      - name: Sync release manifests from git tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python scripts/dev/sync_release_version.py --from-env RELEASE_TAG
+
       # Before building, not after: a release whose manifest names the
       # previous version, or whose README has lost the mcp-name token, is a
       # release the MCP registry will describe wrongly or refuse outright.
