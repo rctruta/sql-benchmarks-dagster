@@ -52,7 +52,7 @@ dependencies = [
     # (b8e2bfaf, 25b0e134, 902d1277, b198363e, 461beee8, 28f7aa1c, 07c16e50,
     # ac715d9d), so 1.5.3 is also the version the published quack results were
     # produced under. Pinning restores reproducibility rather than changing it.
-    "duckdb==1.5.3",
+    "duckdb==2.0.1",
     "jinja2",
     "pydantic",
     "psycopg2-binary",
@@ -73,9 +73,9 @@ dependencies = [
     # Result-transport drivers — postgres_transport (psycopg/adbc/connectorx) and
     # quack_adbc engines. Pinned to the versions that produced the sealed
     # transport capsules (e.g. af6ba593) so the lane is reproducible by an outsider.
-    "adbc-driver-manager==1.11.0",
-    "adbc-driver-postgresql==1.11.0",
-    "connectorx==0.4.5",
+    "adbc-driver-manager==1.13.0",
+    "adbc-driver-postgresql==1.13.0",
+    "connectorx==0.4.6",
     "modal>=1.5.3",
 ]
 
@@ -92,7 +92,7 @@ dev = [
 # failing resolution or backtracking to an older PyPI release when pre-releases
 # are disabled by default.
 quack-adbc = [
-    "adbc-driver-quack==0.1.0a8",
+    "adbc-driver-quack==1.1.0",
 ]
 
 [project.urls]
