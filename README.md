@@ -227,3 +227,7 @@ Every push and pull request runs the central reusable **Level 4** security gate 
 Copyright 2025-2026 Ramona C. Truta. Licensed under the [Apache License 2.0](LICENSE).
 
 Built with **Dagster**, **Apache DataFusion (`dfv`)**, **DuckDB**, **Postgres**, **Polars**, **PyArrow**, and **Docker**.
+
+---
+
+<sub>Workspace bootstrapped and hardened with <a href="https://github.com/rctruta/ai-agent-utils"><code>ai-agent-utils</code></a> (<a href="https://pypi.org/project/ai-agent-utils/">PyPI</a>).</sub>
