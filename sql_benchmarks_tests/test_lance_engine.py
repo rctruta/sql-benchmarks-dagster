@@ -159,3 +159,39 @@ def test_lance_client_live_isolated_worker_sql_and_take(tmp_path: Path) -> None:
     assert m_take["row_count"] == 12
     assert m_take["peak_rss_bytes"] > 0
 
+
+def test_wide_storage_gen_multimodal_hybrid_flat_and_validation(tmp_path):
+    """multimodal_hybrid flat_typed produces expected FLBA + JSON schema and rejects invalid formats."""
+    import pyarrow.parquet as pq
+    from sql_benchmarks.plugins.data_sources import wide_storage_gen
+
+    dummy_ctx = SimpleNamespace(log=SimpleNamespace(info=lambda _msg: None))
+    pq_path = str(tmp_path / "mm_flat.parquet")
+    res = wide_storage_gen.generate(
+        context=dummy_ctx,
+        params={
+            "mode": "multimodal_hybrid",
+            "metadata_format": "flat_typed",
+            "rows": 250,
+            "dim": 64,
+            "row_group_size": 128,
+        },
+        table_name="mm",
+        target_path=pq_path,
+        dataset_config={"tables": {"mm": {}}},
+    )
+    assert res.metadata["row_count"].value == 250
+    tbl = pq.read_table(pq_path)
+    assert tbl.column_names == ["id", "kind", "lang", "score", "meta_json", "vec"]
+    assert tbl.schema.field("vec").type.byte_width == 128
+
+    with pytest.raises(ValueError, match="Unsupported metadata_format"):
+        wide_storage_gen.generate(
+            context=dummy_ctx,
+            params={"mode": "multimodal_hybrid", "metadata_format": "invalid_fmt"},
+            table_name="mm",
+            target_path=str(tmp_path / "bad.parquet"),
+            dataset_config={"tables": {"mm": {}}},
+        )
+
+
