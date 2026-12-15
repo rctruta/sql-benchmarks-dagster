@@ -1,0 +1,13 @@
+Asset,Partition,Duration,Duration_Min,Duration_Max,DNF,Engine,Rows,Selectivity,Peak_RSS_MB,Write_Seconds,dim,metadata_format
+e_e9087f8d__duckdb_2_0_benchmark_q3_sparse_tail_vec_02pct,d4096_unshredded_n50k,0.10566966701298952,0.10391245875507593,0.10754525009542704,false,duckdb_2_0,50000,0.0,441.44,7.568978,4096,variant_unshredded
+e_e9087f8d__duckdb_2_0_benchmark_q3_sparse_tail_vec_02pct,d4096_shredded_n50k,0.10601434670388699,0.10532979015260935,0.10644074995070696,false,duckdb_2_0,50000,0.0,442.69,7.771025,4096,variant_shredded
+e_e9087f8d__duckdb_2_0_benchmark_q2_filtered_vec_1pct,d4096_shredded_n50k,0.13256388871620098,0.11180079076439142,0.15852837543934584,false,duckdb_2_0,50000,0.0,468.83,7.771025,4096,variant_shredded
+e_e9087f8d__duckdb_2_0_benchmark_q1_meta_only_agg,d4096_unshredded_n50k,0.0105819720774889,0.005752249620854855,0.020229708403348923,false,duckdb_2_0,50000,0.0,55.0,7.568978,4096,variant_unshredded
+e_e9087f8d__duckdb_2_0_benchmark_q1_meta_only_agg,d768_unshredded_n50k,0.005944957956671715,0.005699624307453632,0.006238166242837906,false,duckdb_2_0,50000,0.0,54.94,1.679385,768,variant_unshredded
+e_e9087f8d__duckdb_2_0_benchmark_q3_sparse_tail_vec_02pct,d768_shredded_n50k,0.022806847157577675,0.022646541707217693,0.02294204104691744,false,duckdb_2_0,50000,0.0,121.92,1.66676,768,variant_shredded
+e_e9087f8d__duckdb_2_0_benchmark_q3_sparse_tail_vec_02pct,d768_unshredded_n50k,0.023019319710632164,0.022465708665549755,0.023517750203609467,false,duckdb_2_0,50000,0.0,121.84,1.679385,768,variant_unshredded
+e_e9087f8d__duckdb_2_0_benchmark_q2_filtered_vec_1pct,d768_unshredded_n50k,0.027044347176949184,0.02437816746532917,0.03154749982059002,false,duckdb_2_0,50000,0.0,126.61,1.679385,768,variant_unshredded
+e_e9087f8d__duckdb_2_0_benchmark_q1_meta_only_agg,d768_shredded_n50k,0.0057829028616348905,0.005690000019967556,0.0058732908219099045,false,duckdb_2_0,50000,0.0,55.41,1.66676,768,variant_shredded
+e_e9087f8d__duckdb_2_0_benchmark_q1_meta_only_agg,d4096_shredded_n50k,0.009793319118519625,0.005809291265904903,0.017698083072900772,false,duckdb_2_0,50000,0.0,55.17,7.771025,4096,variant_shredded
+e_e9087f8d__duckdb_2_0_benchmark_q2_filtered_vec_1pct,d768_shredded_n50k,0.024432444013655186,0.0240233326330781,0.0251357089728117,false,duckdb_2_0,50000,0.0,127.19,1.66676,768,variant_shredded
+e_e9087f8d__duckdb_2_0_benchmark_q2_filtered_vec_1pct,d4096_unshredded_n50k,0.11674613878130913,0.11056745797395706,0.12758416682481766,false,duckdb_2_0,50000,0.0,468.09,7.568978,4096,variant_unshredded

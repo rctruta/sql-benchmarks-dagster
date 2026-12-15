@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "timestamp": "2026-12-15T00:15:08.920802",
+    "experiment_id": "ec352ccb",
+    "dagster_run_id": "30feb867-d971-458f-8c03-6ca47e32a284",
+    "engine": "lance",
+    "asset": "e_ec352ccb__lance_benchmark_q3_medium_proj_32cols",
+    "partition": "c32_rg4k_n50k"
+  },
+  "metrics": {
+    "duration_seconds": 0.01196434690306584,
+    "durations_raw": [
+      0.01207220833748579,
+      0.011966457590460777,
+      0.011854374781250954
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 154599424,
+    "init_seconds": 0.0009457506239414215,
+    "row_count": 2485,
+    "pylance_version": "15.0.0",
+    "output_bytes": 5822452,
+    "write_seconds": 0.01431,
+    "peak_rss_raw": [
+      154877952,
+      154599424,
+      154304512
+    ],
+    "init_seconds_raw": [
+      0.0009457506239414215,
+      0.0009609581902623177,
+      0.000941375270485878
+    ]
+  },
+  "parameters": {
+    "num_cols": 32,
+    "row_group_size": 4096,
+    "rows": 50000
+  }
+}

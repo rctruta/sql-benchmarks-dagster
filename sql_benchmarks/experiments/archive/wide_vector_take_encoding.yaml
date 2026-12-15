@@ -1,0 +1,51 @@
+meta:
+  name: 'Wide-Vector Random Take: Lance v2.2 vs Parquet FSL vs FLBA'
+  tier: verified
+  description: Isolated subprocess boundary benchmark decomposing wide hypervector
+    random lookups (k=10, 100, 1000) across dimensionality (768, 4096, 8192 float16),
+    Parquet physical encoding (FixedSizeList vs FIXED_LEN_BYTE_ARRAY), and page tuning
+    (default vs Onehouse-style 50 KiB pages + RG=4096 + page index). Captures query-only
+    latency, dataset init time, write time, disk bytes, and true per-process Peak
+    RSS (ru_maxrss) across lance (positional LANCE_TAKE + SQL IN control) and duckdb_2_0
+    (external Parquet).
+  experiment_id: 2510cefb
+dataset:
+  source: sql_benchmarks.plugins.data_sources.wide_storage_gen
+  tables:
+    vec:
+      mode: wide_vector
+      codec: zstd
+      seed: 42
+      external_parquet: true
+definitions:
+  rows:
+    n50k: 50000
+  dim:
+    d768: 768
+    d4096: 4096
+    d8192: 8192
+  encoding:
+    fsl: fsl
+    flba: flba
+  page_layout:
+    default: default
+    tuned50k: tuned_50k
+execution:
+  test_suite: wide_vector_take
+  replication: 3
+  engines:
+  - duckdb_2_0
+  - lance
+  matrix:
+    rows:
+    - n50k
+    dim:
+    - d4096
+    - d768
+    - d8192
+    encoding:
+    - flba
+    - fsl
+    page_layout:
+    - default
+    - tuned50k

@@ -1,0 +1,49 @@
+meta:
+  name: 'Multimodal Hybrid Storage Frontier: Parquet Variant Shredded vs Unshredded
+    + FLBA Vectors'
+  tier: verified
+  description: Isolated subprocess benchmark pairing true Parquet Variant semi-structured
+    metadata (unshredded vs shredded hot fields kind/lang/score) with wide FLBA float16
+    vectors (dim 768 and 4096) across dfv (DataFusion Variant) and duckdb_2_0 (external
+    Parquet). Measures whether Parquet Variant shredding preserves column pruning
+    (Q1) and selective vector hydration (Q2/Q3) next to 400 MB binary vector columns,
+    directly paired with the flat/Lance baseline.
+  experiment_id: f9ee32f8
+dataset:
+  source: sql_benchmarks.plugins.data_sources.wide_storage_gen
+  tables:
+    mm:
+      mode: multimodal_hybrid
+      codec: zstd
+      seed: 42
+      external_parquet: true
+definitions:
+  rows:
+    n50k: 50000
+  dim:
+    d768: 768
+    d4096: 4096
+  metadata_format:
+    unshredded: variant_unshredded
+    shredded: variant_shredded
+  row_group_size:
+    rg4k: 4096
+    rg64k: 65536
+execution:
+  test_suite: multimodal_hybrid_variant
+  replication: 3
+  engines:
+  - dfv
+  - duckdb_2_0
+  matrix:
+    rows:
+    - n50k
+    dim:
+    - d4096
+    - d768
+    metadata_format:
+    - shredded
+    - unshredded
+    row_group_size:
+    - rg4k
+    - rg64k

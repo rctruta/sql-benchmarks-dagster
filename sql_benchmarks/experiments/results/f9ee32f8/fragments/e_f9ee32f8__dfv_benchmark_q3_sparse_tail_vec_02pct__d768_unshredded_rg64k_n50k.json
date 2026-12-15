@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "timestamp": "2026-12-15T00:33:55.692174",
+    "experiment_id": "f9ee32f8",
+    "dagster_run_id": "77714794-9fbf-4def-8e5a-05c931643a7a",
+    "engine": "dfv",
+    "asset": "e_f9ee32f8__dfv_benchmark_q3_sparse_tail_vec_02pct",
+    "partition": "d768_unshredded_rg64k_n50k"
+  },
+  "metrics": {
+    "duration_seconds": 0.15166666666666667,
+    "durations_raw": [
+      0.151,
+      0.151,
+      0.153
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 152518656,
+    "init_seconds": 0.002,
+    "peak_rss_raw": [
+      152518656,
+      159596544,
+      152420352
+    ],
+    "init_seconds_raw": [
+      0.002,
+      0.002,
+      0.002
+    ]
+  },
+  "parameters": {
+    "dim": 768,
+    "metadata_format": "variant_unshredded",
+    "row_group_size": 65536,
+    "rows": 50000
+  }
+}

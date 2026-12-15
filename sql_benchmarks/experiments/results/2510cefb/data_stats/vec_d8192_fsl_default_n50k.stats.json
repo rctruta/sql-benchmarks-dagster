@@ -1,0 +1,30 @@
+{
+  "rows": 50000,
+  "profile_backend": "pyarrow_footer_metadata",
+  "num_columns": 5,
+  "row_groups": 1,
+  "file_size_bytes": 769845104,
+  "parquet_footer_bytes": 1274,
+  "columns": {
+    "row_idx": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "country": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "points": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "price": {
+      "dtype": "double",
+      "metadata": {}
+    },
+    "hv": {
+      "dtype": "fixed_size_list<element: halffloat>[8192]",
+      "metadata": {}
+    }
+  }
+}

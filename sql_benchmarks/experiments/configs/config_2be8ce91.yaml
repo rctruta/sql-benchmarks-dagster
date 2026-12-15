@@ -1,0 +1,44 @@
+meta:
+  name: 'Multimodal Hybrid Storage Frontier: Flat Parquet vs Lance v2.2'
+  tier: verified
+  description: Isolated subprocess benchmark comparing dfv (DataFusion), duckdb_2_0
+    (external Parquet), and lance (v2.2, DataFusion-backed) on a multimodal dataset
+    pairing typed hot metadata + JSON sparse tail with wide FLBA float16 vectors (dim
+    768 and 4096) across RG=4096 and RG=65536. Tests column pruning next to 400 MB
+    vector payloads (Q1), selective filtered vector hydration (Q2, ~1%), and sparse
+    JSON tail vector retrieval (Q3, ~0.2%).
+  experiment_id: 2be8ce91
+dataset:
+  source: sql_benchmarks.plugins.data_sources.wide_storage_gen
+  tables:
+    mm:
+      mode: multimodal_hybrid
+      metadata_format: flat_typed
+      codec: zstd
+      seed: 42
+      external_parquet: true
+definitions:
+  rows:
+    n50k: 50000
+  dim:
+    d768: 768
+    d4096: 4096
+  row_group_size:
+    rg4k: 4096
+    rg64k: 65536
+execution:
+  test_suite: multimodal_hybrid_flat
+  replication: 3
+  engines:
+  - dfv
+  - duckdb_2_0
+  - lance
+  matrix:
+    rows:
+    - n50k
+    dim:
+    - d4096
+    - d768
+    row_group_size:
+    - rg4k
+    - rg64k
