@@ -1,0 +1,15 @@
+name: Morning OSS Digest (contribeross)
+
+on:
+  schedule:
+    - cron: "0 7 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  digest:
+    uses: rctruta/contribeross/.github/workflows/reusable-morning-digest.yml@276c2f4ab8401e8782317a85a9c159939f7275c3 # v0.3.2
