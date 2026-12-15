@@ -111,6 +111,9 @@ def make_quality_asset(table_name):
                 row_count = df.height
                 stats = {
                     "rows": row_count,
+                    "num_columns": len(df.columns),
+                    "file_size_bytes": os.path.getsize(parquet_path),
+                    "parquet_footer_bytes": _parquet_footer_bytes(parquet_path),
                     "columns": {},
                 }
                 for col in df.columns:

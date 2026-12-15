@@ -36,6 +36,7 @@ logger = logging.getLogger("dagster")
 # write/read benchmarks still record exact output_bytes and peak_rss_bytes.
 _LAST_OUTPUT_BYTES: Dict[tuple[str, str], Optional[int]] = {}
 _LAST_PEAK_RSS_BYTES: Dict[tuple[str, str], Optional[int]] = {}
+_LAST_INIT_SECONDS: Dict[tuple[str, str], Optional[float]] = {}
 
 
 def _run_with_child_rusage(cmd: list[str], cwd: str) -> tuple[int, str, str, Optional[int]]:
@@ -92,17 +93,19 @@ _DFV_ELAPSED_RE = re.compile(
 
 
 def _parse_last_elapsed_seconds(stdout: str) -> Optional[float]:
-    """Return the final statement's ``Elapsed X.XXX seconds.`` value from ``dfv`` stdout.
-
-    ``build_script`` emits ``SET`` and ``CREATE EXTERNAL TABLE`` DDL before the
-    measured query, so the last ``Elapsed`` line isolates query execution
-    (matching ``duckdb_worker.py``, which times only ``con.sql(sql).fetchall()``
-    and excludes process startup and view/table registration).
-    """
+    """Return the final statement's ``Elapsed X.XXX seconds.`` value from ``dfv`` stdout."""
     matches = _DFV_ELAPSED_RE.findall(stdout)
     if not matches:
         return None
     return float(matches[-1])
+
+
+def _parse_ddl_init_seconds(stdout: str) -> Optional[float]:
+    """Sum preceding ``Elapsed X.XXX seconds.`` lines (SET / CREATE EXTERNAL TABLE DDL)."""
+    matches = _DFV_ELAPSED_RE.findall(stdout)
+    if len(matches) <= 1:
+        return None
+    return sum(float(x) for x in matches[:-1])
 
 
 def find_dfv_binary(explicit_path: Optional[str] = None) -> str:
@@ -281,6 +284,7 @@ class DfvClient:
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         _LAST_OUTPUT_BYTES.pop(cache_key, None)
         _LAST_PEAK_RSS_BYTES.pop(cache_key, None)
+        _LAST_INIT_SECONDS.pop(cache_key, None)
         dfv_bin = find_dfv_binary(self.dfv_binary)
         script_text, fsync_output = self.build_script(sql, partition_key, engine_params)
 
@@ -388,6 +392,7 @@ class DfvClient:
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         _LAST_OUTPUT_BYTES[cache_key] = total_output_bytes if has_file_output else None
         _LAST_PEAK_RSS_BYTES[cache_key] = child_peak_rss
+        _LAST_INIT_SECONDS[cache_key] = _parse_ddl_init_seconds(stdout_text or "")
 
         return duration
 
@@ -397,7 +402,7 @@ class DfvClient:
         return _LAST_OUTPUT_BYTES.get(cache_key)
 
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
-        """Return auxiliary telemetry (output_bytes, peak_rss_bytes) from the last run."""
+        """Return auxiliary telemetry (output_bytes, peak_rss_bytes, init_seconds) from the last run."""
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         metrics: Dict[str, Any] = {}
         out_b = _LAST_OUTPUT_BYTES.get(cache_key)
@@ -406,4 +411,7 @@ class DfvClient:
         rss_b = _LAST_PEAK_RSS_BYTES.get(cache_key)
         if rss_b is not None:
             metrics["peak_rss_bytes"] = rss_b
+        init_s = _LAST_INIT_SECONDS.get(cache_key)
+        if init_s is not None:
+            metrics["init_seconds"] = init_s
         return metrics
