@@ -166,3 +166,29 @@ def test_discover_capsules_finds_sealed_only(tmp_path):
 
     assert plotting.discover_capsules(str(tmp_path), sealed_only=True) == ["a1b2c3d4"]
     assert plotting.discover_capsules(str(tmp_path), sealed_only=False) == ["11223344", "a1b2c3d4"]
+
+
+def test_detect_plot_kind_multi_engine_read_with_lance_output_bytes_is_bars(tmp_path):
+    """Read capsules where only Lance reports dataset output_bytes must plot as 'bars', not 'write'."""
+    cap = tmp_path / "abcdef12"
+    frags = cap / "fragments"
+    frags.mkdir(parents=True)
+    for eng, ob in (("lance", 10_485_760), ("duckdb_2_0", None)):
+        for q in ("q1", "q2"):
+            payload = {
+                "meta": {"asset": f"{eng}_benchmark_{q}", "engine": eng, "partition": "p1"},
+                "metrics": {
+                    "duration_seconds": 0.02,
+                    "durations_raw": [0.02, 0.02, 0.02],
+                    **({"output_bytes": ob} if ob is not None else {}),
+                },
+                "parameters": {},
+            }
+            (frags / f"{eng}_{q}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    data = plotting.load_capsule("abcdef12", results_dir=str(tmp_path), allow_remote=False)
+    assert plotting.detect_plot_kind(data) == "bars"
+    out = plotting.plot_capsule("abcdef12", tmp_path / "out", results_dir=str(tmp_path), dpi=80, allow_remote=False)
+    assert out.name == "abcdef12_bars.png"
+    assert out.stat().st_size > 4_000
+

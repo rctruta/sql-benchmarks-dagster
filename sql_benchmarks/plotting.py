@@ -438,7 +438,11 @@ def _is_1d_sweep(partitions: Sequence[str]) -> bool:
 
 def detect_plot_kind(data: CapsuleData) -> str:
     """Automatically infer the most informative chart type for ``data``."""
-    if data.has_output_bytes:
+    if (
+        data.has_output_bytes
+        and len(data.queries) == 1
+        and all(r.output_mib is not None for r in data.records)
+    ):
         return "write"
 
     distinct_rows = {r.rows for r in data.records if r.rows is not None}
