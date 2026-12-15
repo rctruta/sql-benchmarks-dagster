@@ -1,0 +1,42 @@
+meta:
+  name: "Wide-Schema Parquet Thrift Footer Cliff vs Lance v2.2"
+  tier: "verified"
+  description: >-
+    Boundary experiment measuring Apache Parquet's monolithic Thrift footer
+    overhead (motivation for the 2026 Parquet FlatBuffers/Modular Footer
+    proposals) against Lance v2.2 per-column metadata. Sweeps schema width
+    (32 to 4,096 columns) x row-group size (4,096 vs 65,536 rows) while
+    projecting 2, 4, or 32 columns across three isolated engines: lance
+    (DataFusion over Lance v2.2), dfv (DataFusion over Parquet — pure format
+    control), and duckdb_2_0 (DuckDB 2.0 over external Parquet).
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.wide_storage_gen"
+  tables:
+    wide:
+      mode: "wide_schema"
+      rows: 50000
+      codec: "zstd"
+      seed: 42
+      external_parquet: true
+
+definitions:
+  num_cols:
+    c32: 32
+    c256: 256
+    c1024: 1024
+    c4096: 4096
+  row_group_size:
+    rg4k: 4096
+    rg64k: 65536
+
+execution:
+  test_suite: "wide_schema"
+  replication: 3
+  engines:
+    - "lance"
+    - "dfv"
+    - "duckdb_2_0"
+  matrix:
+    num_cols: ["c32", "c256", "c1024", "c4096"]
+    row_group_size: ["rg4k", "rg64k"]

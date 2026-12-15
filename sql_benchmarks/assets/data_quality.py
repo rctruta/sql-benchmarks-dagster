@@ -45,47 +45,87 @@ def make_quality_asset(table_name):
         if not os.path.exists(parquet_path):
             raise FileNotFoundError(f"Staging file not found: {parquet_path}")
 
-        # Read Data (fall back to PyArrow footer metadata for Parquet LogicalTypes
-        # like Parquet Variant that Polars cannot decode directly).
-        try:
-            df = pl.read_parquet(parquet_path)
-            row_count = df.height
-            stats = {
-                "rows": row_count,
-                "columns": {},
-            }
-            for col in df.columns:
-                null_count = df[col].null_count()
-                col_stats = {
-                    "null_count": null_count,
-                    "null_percent": null_count / row_count if row_count > 0 else 0,
-                    "cardinality": df[col].n_unique(),
-                    "dtype": str(df[col].dtype),
-                }
-                stats["columns"][col] = col_stats
-        except pl.exceptions.ComputeError as exc:
-            if "LogicalType" not in str(exc) and "variant" not in str(exc).lower():
-                raise
-            import pyarrow.parquet as pq
+        # Fast O(1) PyArrow footer profiling for very wide schemas (>128 cols),
+        # large wide-vector payloads (>100 MiB), FixedSizeList/FixedSizeBinary
+        # columns, or Parquet LogicalTypes (e.g. Variant) that Polars cannot
+        # efficiently profile row-by-row.
+        import struct
+        import pyarrow as pa
+        import pyarrow.parquet as pq
 
-            pf = pq.ParquetFile(parquet_path)
-            row_count = pf.metadata.num_rows
-            stats = {
-                "rows": row_count,
+        def _parquet_footer_bytes(fpath: str) -> int:
+            try:
+                with open(fpath, "rb") as fh:
+                    fh.seek(-8, os.SEEK_END)
+                    tail = fh.read(8)
+                if len(tail) == 8 and tail[4:] == b"PAR1":
+                    return int(struct.unpack("<I", tail[:4])[0])
+            except OSError:
+                return 0
+            return 0
+
+        def _profile_via_pyarrow(fpath: str) -> tuple[int, dict]:
+            pf = pq.ParquetFile(fpath)
+            rc = pf.metadata.num_rows
+            schema = pf.schema_arrow
+            cols_summary: dict = {}
+            # Cap per-column metadata entries at 64 in JSON to keep 4,096-col stats compact
+            for field in list(schema)[:64]:
+                cols_summary[field.name] = {
+                    "dtype": str(field.type),
+                    "metadata": {
+                        k.decode("utf-8", errors="replace"): v.decode("utf-8", errors="replace")
+                        for k, v in (field.metadata or {}).items()
+                    },
+                }
+            return rc, {
+                "rows": rc,
                 "profile_backend": "pyarrow_footer_metadata",
+                "num_columns": len(schema),
                 "row_groups": pf.metadata.num_row_groups,
-                "file_size_bytes": os.path.getsize(parquet_path),
-                "columns": {
-                    field.name: {
-                        "dtype": str(field.type),
-                        "metadata": {
-                            k.decode("utf-8", errors="replace"): v.decode("utf-8", errors="replace")
-                            for k, v in (field.metadata or {}).items()
-                        },
-                    }
-                    for field in pf.schema_arrow
-                },
+                "file_size_bytes": os.path.getsize(fpath),
+                "parquet_footer_bytes": _parquet_footer_bytes(fpath),
+                "columns": cols_summary,
             }
+
+        use_pyarrow_fast = False
+        try:
+            pf_probe = pq.ParquetFile(parquet_path)
+            if (
+                len(pf_probe.schema_arrow) > 128
+                or os.path.getsize(parquet_path) > 100 * 1024 * 1024
+                or any(
+                    pa.types.is_fixed_size_list(f.type) or pa.types.is_fixed_size_binary(f.type)
+                    for f in pf_probe.schema_arrow
+                )
+            ):
+                use_pyarrow_fast = True
+        except Exception:
+            use_pyarrow_fast = False
+
+        if use_pyarrow_fast:
+            row_count, stats = _profile_via_pyarrow(parquet_path)
+        else:
+            try:
+                df = pl.read_parquet(parquet_path)
+                row_count = df.height
+                stats = {
+                    "rows": row_count,
+                    "columns": {},
+                }
+                for col in df.columns:
+                    null_count = df[col].null_count()
+                    col_stats = {
+                        "null_count": null_count,
+                        "null_percent": null_count / row_count if row_count > 0 else 0,
+                        "cardinality": df[col].n_unique(),
+                        "dtype": str(df[col].dtype),
+                    }
+                    stats["columns"][col] = col_stats
+            except pl.exceptions.ComputeError as exc:
+                if "LogicalType" not in str(exc) and "variant" not in str(exc).lower():
+                    raise
+                row_count, stats = _profile_via_pyarrow(parquet_path)
             
         if row_count == 0:
              raise ValueError(f"Table {table_name} is empty!")

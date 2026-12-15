@@ -21,6 +21,7 @@ semantic_gate_assets = get_semantic_gate_assets(benchmark_assets)
 from .resources.postgres import PostgresEngine
 from .resources.duckdb import DuckDBEngine
 from .resources.dfv import DfvEngine
+from .resources.lance_engine import LanceEngine
 from .resources.actian import ActianEngine
 from .resources.typedb_engine import TypeDBEngine
 from .resources.quack import QuackEngine, QuackAdbcEngine
@@ -116,6 +117,11 @@ defs = Definitions(
         "dfv": DfvEngine(
             data_folder=os.path.join(DATA_DIR, "dfv"),
             dfv_binary=os.getenv("SB_DFV_BIN"),
+        ),
+        # Isolated Lance (pylance) engine: fresh uv worker subprocess per run,
+        # native ds.sql() DataFusion SQL + positional LANCE_TAKE, exact peak RSS.
+        "lance": LanceEngine(
+            data_folder=os.path.join(DATA_DIR, "lance"),
         ),
         # DuckDB-over-Malloy-Publisher: same data, measured through the Malloy
         # semantic layer (compile + REST). duckdb vs malloy isolates the

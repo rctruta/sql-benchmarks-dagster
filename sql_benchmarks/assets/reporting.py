@@ -80,6 +80,12 @@ def parse_fragments_to_records(experiment_id):
             }
             if metrics.get("output_bytes") is not None:
                 row["Output_Bytes"] = int(metrics["output_bytes"])
+            if metrics.get("peak_rss_bytes") is not None:
+                row["Peak_RSS_MB"] = round(int(metrics["peak_rss_bytes"]) / (1024 * 1024), 2)
+            if metrics.get("init_seconds") is not None:
+                row["Init_Seconds"] = round(float(metrics["init_seconds"]), 6)
+            if metrics.get("write_seconds") is not None:
+                row["Write_Seconds"] = round(float(metrics["write_seconds"]), 6)
             # Note: the old 'System' column (engine + disk_type label) was
             # removed as a duplicate of 'Engine'; disk_type survives as its
             # own column via the parameter merge below.

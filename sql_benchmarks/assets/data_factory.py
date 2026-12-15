@@ -10,6 +10,7 @@ from ..plugins.data_sources import (
     local_file_loader,
     passthrough_parquet_loader,
     tpc_h,
+    wide_storage_gen,
 )
 
 # Explicit static allowlist of supported dataset source plugins (prevents
@@ -19,6 +20,7 @@ _DATA_SOURCE_PLUGINS = {
     "sql_benchmarks.plugins.data_sources.local_file_loader": local_file_loader,
     "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader": passthrough_parquet_loader,
     "sql_benchmarks.plugins.data_sources.tpc_h": tpc_h,
+    "sql_benchmarks.plugins.data_sources.wide_storage_gen": wide_storage_gen,
 }
 
 # 1. LOAD CONTEXT

@@ -65,3 +65,10 @@ class DuckDBEngine(ConfigurableResource):
     def clear_cache(self):
         
         thrash_os_cache()
+
+    def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
+        """Expose auxiliary telemetry (e.g. peak_rss_bytes) when running an isolated worker."""
+        client = self._get_client()
+        if hasattr(client, "get_last_run_metrics"):
+            return client.get_last_run_metrics(partition_key)
+        return {}

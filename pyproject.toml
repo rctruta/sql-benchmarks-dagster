@@ -94,6 +94,11 @@ dev = [
 quack-adbc = [
     "adbc-driver-quack==0.1.0a8",
 ]
+# Isolated Lance worker dependency (invoked via `uv run --no-project --with=pylance==15.0.0`).
+# Kept in an optional extra so the core sqlbenchdag wheel stays lightweight.
+lance = [
+    "pylance==15.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/rctruta/sql-benchmarks-dagster"

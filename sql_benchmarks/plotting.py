@@ -47,6 +47,7 @@ ENGINE_DISPLAY: Dict[str, Tuple[str, str, str]] = {
     "duckdb_1_5":         ("DuckDB 1.5.3",                  "#f59e0b", "s"),
     "duckdb_2_0":         ("DuckDB 2.0.0",                  "#dc2626", "^"),
     "dfv":                ("DataFusion Variant (dfv)",      "#0f766e", "o"),
+    "lance":              ("Lance v2.2 (pylance)",          "#2563eb", "s"),
     "quack":              ("Quack attach (ATTACH + USE)",   "#b3402a", "s"),
     "quack_pushdown":     ("Quack pushdown (remote.query)", "#3b6ea5", "^"),
     "quack_adbc":         ("Quack ADBC",                    "#0284c7", "D"),

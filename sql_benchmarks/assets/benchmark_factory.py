@@ -94,8 +94,8 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
     tags = {}
 
     # Single-Lane Limit for engines with exclusive infrastructure or full-CPU
-    # multi-threaded execution (dfv uses all target_partitions cores per run).
-    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "dfv"):
+    # multi-threaded execution (dfv and lance use all cores per run).
+    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "dfv", "lance"):
         # postgres_transport shares the one Postgres container (restarted for
         # cold cache), so it must run single-lane like the other exclusive engines.
         tags["dagster/concurrency_key"] = f"{engine}_exclusive"
@@ -137,13 +137,19 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
         # stack overflow on recursive queries).  We stop after the first None and
         # record the run as DNF rather than crashing the entire Dagster step.
         durations = []
+        rep_metrics_list = []
         dnf = False
+        has_metrics_hook = hasattr(db, "get_last_run_metrics")
         for _ in range(REPLICATION_FACTOR):
             duration = db.run_query(sql=sql, partition_key=pk, engine_params=engine_params)
             if duration is None:
                 dnf = True
                 break
             durations.append(duration)
+            if has_metrics_hook:
+                m = db.get_last_run_metrics(pk)
+                if m:
+                    rep_metrics_list.append(dict(m))
 
         if dnf:
             context.log.warning(
@@ -182,9 +188,17 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
 
         # 4. Write Fragment (The Isolated Call)
         experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
-        extra_metrics = (
-            db.get_last_run_metrics(pk) if hasattr(db, "get_last_run_metrics") else None
-        )
+        extra_metrics = None
+        if rep_metrics_list:
+            extra_metrics = dict(rep_metrics_list[-1])
+            rss_vals = [int(m["peak_rss_bytes"]) for m in rep_metrics_list if m.get("peak_rss_bytes") is not None]
+            if rss_vals:
+                extra_metrics["peak_rss_raw"] = rss_vals
+                extra_metrics["peak_rss_bytes"] = int(statistics.median(rss_vals))
+            init_vals = [float(m["init_seconds"]) for m in rep_metrics_list if m.get("init_seconds") is not None]
+            if init_vals:
+                extra_metrics["init_seconds_raw"] = init_vals
+                extra_metrics["init_seconds"] = float(statistics.median(init_vals))
 
         write_benchmark_fragment(
             experiment_id=experiment_id,
@@ -207,6 +221,8 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
         }
         if extra_metrics and "output_bytes" in extra_metrics:
             meta["output_bytes"] = MetadataValue.int(int(extra_metrics["output_bytes"]))
+        if extra_metrics and "peak_rss_bytes" in extra_metrics:
+            meta["peak_rss_mb"] = MetadataValue.float(round(int(extra_metrics["peak_rss_bytes"]) / (1024 * 1024), 2))
         return MaterializeResult(metadata=meta)
 
     return _benchmark
