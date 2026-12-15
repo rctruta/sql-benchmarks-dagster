@@ -1,0 +1,17 @@
+name: PR Conflict Radar (contribeross)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
+    uses: rctruta/contribeross/.github/workflows/reusable-pr-check.yml@276c2f4ab8401e8782317a85a9c159939f7275c3 # v0.3.2
+    with:
+      pr-number: ${{ github.event.pull_request.number }}
+      strict: false
