@@ -60,6 +60,9 @@ python scripts/tools/gen_experiment_catalog.py
 | [`75e5b5b8`](../sql_benchmarks/experiments/results/75e5b5b8/) | DuckDB 2.0 Native VARIANT Storage Baseline | verified | duckdb_2_0 | variant_read | ✓ |
 | [`2f5c74e2`](../sql_benchmarks/experiments/results/2f5c74e2/) | Malloy Semantic Layer Tax | exploratory | duckdb, malloy | analytical_wall | ✓ |
 | [`fd3fa6a4`](../sql_benchmarks/experiments/results/fd3fa6a4/) | Malloy Semantic Layer Tax | — | duckdb, malloy | analytical_wall | ✓ |
+| [`e9087f8d`](../sql_benchmarks/experiments/results/e9087f8d/) | Multimodal Hybrid Parquet Variant: Native DuckDB 2.0 Control | verified | duckdb_2_0 | multimodal_hybrid_variant | ✓ |
+| [`2be8ce91`](../sql_benchmarks/experiments/results/2be8ce91/) | Multimodal Hybrid Storage Frontier: Flat Parquet vs Lance v2.2 | verified | dfv, duckdb_2_0, lance | multimodal_hybrid_flat | ✓ |
+| [`f9ee32f8`](../sql_benchmarks/experiments/results/f9ee32f8/) | Multimodal Hybrid Storage Frontier: Parquet Variant Shredded vs Unshredded + FLBA Vectors | verified | dfv, duckdb_2_0 | multimodal_hybrid_variant | ✓ |
 | [`d60c474a`](../sql_benchmarks/experiments/results/d60c474a/) | Parquet Variant Row-Group U-Curve Read Sweep | verified | dfv, duckdb_2_0 | variant_read | ✓ |
 | [`02c9a581`](../sql_benchmarks/experiments/results/02c9a581/) | Parquet Variant Row-Group U-Curve Write Sweep | verified | dfv | variant_write | ✓ |
 | [`1776d796`](../sql_benchmarks/experiments/results/1776d796/) | Parquet Variant Write Durability Spot-Check (fsync=true) | verified | dfv | variant_write | ✓ |
@@ -73,7 +76,10 @@ python scripts/tools/gen_experiment_catalog.py
 | [`b82b4eae`](../sql_benchmarks/experiments/results/b82b4eae/) | Quack vs In-Process DuckDB | — | duckdb, quack | analytical_wall | ✓ |
 | [`902d1277`](../sql_benchmarks/experiments/results/902d1277/) | Quack vs Postgres: Client-Server Head-to-Head | — | duckdb, quack_pushdown, postgres | analytical_wall | ✓ |
 | [`b198363e`](../sql_benchmarks/experiments/results/b198363e/) | TPC-H Q3 Quack Validation | — | duckdb, quack, quack_pushdown | tpch | ✓ |
+| [`ec352ccb`](../sql_benchmarks/experiments/results/ec352ccb/) | Wide-Schema Parquet Thrift Footer Cliff vs Lance v2.2 | verified | lance, dfv, duckdb_2_0 | wide_schema | ✓ |
+| [`2510cefb`](../sql_benchmarks/experiments/results/2510cefb/) | Wide-Vector Random Take: Lance v2.2 vs Parquet FSL vs FLBA | verified | lance, duckdb_2_0 | wide_vector_take | ✓ |
+| [`ec77fa37`](../sql_benchmarks/experiments/results/ec77fa37/) | Wide-Vector Random Take: Native DuckDB 2.0 Control | verified | duckdb_2_0 | wide_vector_take | ✓ |
 | [`253e71ab`](../sql_benchmarks/experiments/results/253e71ab/) | — | — | duckdb_1_5, duckdb_2_0 | analytical_wall | ✓ |
 
-*19 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
+*25 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
 <!-- CATALOG:END -->

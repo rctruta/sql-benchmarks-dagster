@@ -1,0 +1,25 @@
+{
+  "rows": 50000,
+  "profile_backend": "pyarrow_footer_metadata",
+  "num_columns": 3,
+  "row_groups": 13,
+  "file_size_bytes": 377299448,
+  "parquet_footer_bytes": 10573,
+  "columns": {
+    "id": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "meta": {
+      "dtype": "struct<metadata: binary_view not null, value: binary_view not null>",
+      "metadata": {
+        "ARROW:extension:metadata": "",
+        "ARROW:extension:name": "arrow.parquet.variant"
+      }
+    },
+    "vec": {
+      "dtype": "fixed_size_binary[8192]",
+      "metadata": {}
+    }
+  }
+}

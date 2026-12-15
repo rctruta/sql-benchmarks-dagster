@@ -65,8 +65,5 @@ class DfvEngine(ConfigurableResource):
         )
 
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
-        """Expose optional auxiliary metrics (e.g. COPY output_bytes) from the last run."""
-        output_bytes = self._get_client().get_last_output_bytes(partition_key)
-        if output_bytes is None:
-            return {}
-        return {"output_bytes": output_bytes}
+        """Expose auxiliary metrics (output_bytes, peak_rss_bytes) from the last run."""
+        return self._get_client().get_last_run_metrics(partition_key)

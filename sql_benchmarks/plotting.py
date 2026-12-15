@@ -47,6 +47,7 @@ ENGINE_DISPLAY: Dict[str, Tuple[str, str, str]] = {
     "duckdb_1_5":         ("DuckDB 1.5.3",                  "#f59e0b", "s"),
     "duckdb_2_0":         ("DuckDB 2.0.0",                  "#dc2626", "^"),
     "dfv":                ("DataFusion Variant (dfv)",      "#0f766e", "o"),
+    "lance":              ("Lance v2.2 (pylance)",          "#2563eb", "s"),
     "quack":              ("Quack attach (ATTACH + USE)",   "#b3402a", "s"),
     "quack_pushdown":     ("Quack pushdown (remote.query)", "#3b6ea5", "^"),
     "quack_adbc":         ("Quack ADBC",                    "#0284c7", "D"),
@@ -437,7 +438,11 @@ def _is_1d_sweep(partitions: Sequence[str]) -> bool:
 
 def detect_plot_kind(data: CapsuleData) -> str:
     """Automatically infer the most informative chart type for ``data``."""
-    if data.has_output_bytes:
+    if (
+        data.has_output_bytes
+        and len(data.queries) == 1
+        and all(r.output_mib is not None for r in data.records)
+    ):
         return "write"
 
     distinct_rows = {r.rows for r in data.records if r.rows is not None}

@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from typing import Any, Dict, Optional
@@ -30,10 +31,32 @@ from .duckdb_client import refuse_cold
 
 logger = logging.getLogger("dagster")
 
-# Per-(data_folder, partition_key) last COPY output byte count. Stored out-of-band
+# Per-(data_folder, partition_key) last run auxiliary telemetry. Stored out-of-band
 # so IBenchmarkEngine.run_query keeps its Optional[float] return contract while
-# write benchmarks still record exact output_bytes into sealed result fragments.
+# write/read benchmarks still record exact output_bytes and peak_rss_bytes.
 _LAST_OUTPUT_BYTES: Dict[tuple[str, str], Optional[int]] = {}
+_LAST_PEAK_RSS_BYTES: Dict[tuple[str, str], Optional[int]] = {}
+_LAST_INIT_SECONDS: Dict[tuple[str, str], Optional[float]] = {}
+
+
+def _run_with_child_rusage(cmd: list[str], cwd: str) -> tuple[int, str, str, Optional[int]]:
+    """Run subprocess and capture exact child peak RSS bytes via os.wait4 on POSIX."""
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as out_f, tempfile.TemporaryFile(
+        mode="w+t", encoding="utf-8", errors="replace"
+    ) as err_f:
+        proc = subprocess.Popen(cmd, cwd=cwd, stdout=out_f, stderr=err_f)
+        peak_rss_bytes: Optional[int] = None
+        if hasattr(os, "wait4"):
+            _pid, status, rusage = os.wait4(proc.pid, 0)
+            returncode = os.waitstatus_to_exitcode(status)
+            raw_rss = int(getattr(rusage, "ru_maxrss", 0) or 0)
+            if raw_rss > 0:
+                peak_rss_bytes = raw_rss if sys.platform == "darwin" else raw_rss * 1024
+        else:
+            returncode = proc.wait()
+        out_f.seek(0)
+        err_f.seek(0)
+        return returncode, out_f.read(), err_f.read(), peak_rss_bytes
 
 # Maps YAML engine_params keys -> (DataFusion SET key, expected value kind)
 DFV_SETTING_KEYS: Dict[str, tuple[str, str]] = {
@@ -70,17 +93,19 @@ _DFV_ELAPSED_RE = re.compile(
 
 
 def _parse_last_elapsed_seconds(stdout: str) -> Optional[float]:
-    """Return the final statement's ``Elapsed X.XXX seconds.`` value from ``dfv`` stdout.
-
-    ``build_script`` emits ``SET`` and ``CREATE EXTERNAL TABLE`` DDL before the
-    measured query, so the last ``Elapsed`` line isolates query execution
-    (matching ``duckdb_worker.py``, which times only ``con.sql(sql).fetchall()``
-    and excludes process startup and view/table registration).
-    """
+    """Return the final statement's ``Elapsed X.XXX seconds.`` value from ``dfv`` stdout."""
     matches = _DFV_ELAPSED_RE.findall(stdout)
     if not matches:
         return None
     return float(matches[-1])
+
+
+def _parse_ddl_init_seconds(stdout: str) -> Optional[float]:
+    """Sum preceding ``Elapsed X.XXX seconds.`` lines (SET / CREATE EXTERNAL TABLE DDL)."""
+    matches = _DFV_ELAPSED_RE.findall(stdout)
+    if len(matches) <= 1:
+        return None
+    return sum(float(x) for x in matches[:-1])
 
 
 def find_dfv_binary(explicit_path: Optional[str] = None) -> str:
@@ -258,6 +283,8 @@ class DfvClient:
         refuse_cold(cold)
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         _LAST_OUTPUT_BYTES.pop(cache_key, None)
+        _LAST_PEAK_RSS_BYTES.pop(cache_key, None)
+        _LAST_INIT_SECONDS.pop(cache_key, None)
         dfv_bin = find_dfv_binary(self.dfv_binary)
         script_text, fsync_output = self.build_script(sql, partition_key, engine_params)
 
@@ -285,11 +312,9 @@ class DfvClient:
                 tmp_path = tmp.name
 
             t0 = time.perf_counter()
-            result = subprocess.run(
+            returncode, stdout_text, stderr_text, child_peak_rss = _run_with_child_rusage(
                 [dfv_bin, "-f", tmp_path],
                 cwd=self.workdir,
-                capture_output=True,
-                text=True,
             )
             t_after_proc = time.perf_counter()
             if fsync_output:
@@ -303,11 +328,11 @@ class DfvClient:
                 os.unlink(tmp_path)
 
         combined_output = "\n".join(
-            part for part in (result.stdout, result.stderr) if part
+            part for part in (stdout_text, stderr_text) if part
         )
-        if result.returncode != 0:
+        if returncode != 0:
             raise RuntimeError(
-                f"dfv exited with code {result.returncode}: {combined_output.strip()[:600]}"
+                f"dfv exited with code {returncode}: {combined_output.strip()[:600]}"
             )
         err_match = _DFV_ERROR_RE.search(combined_output)
         if err_match:
@@ -318,7 +343,7 @@ class DfvClient:
             )
             return None
 
-        query_elapsed = _parse_last_elapsed_seconds(result.stdout or "")
+        query_elapsed = _parse_last_elapsed_seconds(stdout_text or "")
         if query_elapsed is not None:
             duration = query_elapsed + fsync_duration
         else:
@@ -366,6 +391,8 @@ class DfvClient:
 
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         _LAST_OUTPUT_BYTES[cache_key] = total_output_bytes if has_file_output else None
+        _LAST_PEAK_RSS_BYTES[cache_key] = child_peak_rss
+        _LAST_INIT_SECONDS[cache_key] = _parse_ddl_init_seconds(stdout_text or "")
 
         return duration
 
@@ -373,3 +400,18 @@ class DfvClient:
         """Return total bytes written by the last successful COPY on this partition."""
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         return _LAST_OUTPUT_BYTES.get(cache_key)
+
+    def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
+        """Return auxiliary telemetry (output_bytes, peak_rss_bytes, init_seconds) from the last run."""
+        cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
+        metrics: Dict[str, Any] = {}
+        out_b = _LAST_OUTPUT_BYTES.get(cache_key)
+        if out_b is not None:
+            metrics["output_bytes"] = out_b
+        rss_b = _LAST_PEAK_RSS_BYTES.get(cache_key)
+        if rss_b is not None:
+            metrics["peak_rss_bytes"] = rss_b
+        init_s = _LAST_INIT_SECONDS.get(cache_key)
+        if init_s is not None:
+            metrics["init_seconds"] = init_s
+        return metrics

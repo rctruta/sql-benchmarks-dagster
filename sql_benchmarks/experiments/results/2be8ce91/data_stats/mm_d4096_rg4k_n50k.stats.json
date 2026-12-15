@@ -1,0 +1,34 @@
+{
+  "rows": 50000,
+  "profile_backend": "pyarrow_footer_metadata",
+  "num_columns": 6,
+  "row_groups": 13,
+  "file_size_bytes": 377379090,
+  "parquet_footer_bytes": 11799,
+  "columns": {
+    "id": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "kind": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "lang": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "score": {
+      "dtype": "double",
+      "metadata": {}
+    },
+    "meta_json": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "vec": {
+      "dtype": "fixed_size_binary[8192]",
+      "metadata": {}
+    }
+  }
+}

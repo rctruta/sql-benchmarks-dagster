@@ -1,0 +1,266 @@
+"""Standalone isolated worker process for Lance (`pylance`) benchmarks via uv.
+
+Zero project dependencies required in the main environment; executed via:
+    uv run --quiet --no-project --with pylance==<VER> --with pyarrow==<PA_VER> --with numpy==<NP_VER> \
+        python -m sql_benchmarks.resources.lance_worker <bulk_load|query> [options]
+
+Timing contract (exact parity with duckdb_worker.py and dfv_client.py):
+  - `duration_seconds` measures strictly in-process execution (`ds.take(...)` or
+    `ds.sql(...).build().to_stream_reader().read_all()`), excluding `uv run`,
+    Python imports, and `lance.dataset()` open.
+  - `init_seconds` records dataset open time separately so cold-process setup is
+    visible without inflating query execution latency.
+  - `peak_rss_bytes` records the OS kernel high-water mark (`ru_maxrss`, normalized
+    to bytes across macOS and Linux) for this isolated single-run process.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import resource
+import sys
+import time
+from typing import Any, Dict, List
+
+_SAFE_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_ALLOWED_COMPRESSIONS = frozenset({"zstd", "lz4", "none"})
+_ALLOWED_STORAGE_VERSIONS = frozenset({"stable", "legacy", "2.0", "2.1", "2.2"})
+
+
+def _ensure_no_local_shadow() -> None:
+    """Remove this script's directory from sys.path so sibling files never shadow third-party packages."""
+    here = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+    sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.getcwd()) != here]
+
+
+def _peak_rss_bytes() -> int:
+    """Return process peak RSS normalized to bytes (macOS reports bytes, Linux reports KiB)."""
+    raw = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    return raw if sys.platform == "darwin" else raw * 1024
+
+
+def _dir_size_bytes(path: str) -> int:
+    if os.path.isfile(path):
+        return os.path.getsize(path)
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for fname in files:
+            total += os.path.getsize(os.path.join(root, fname))
+    return total
+
+
+def _assert_safe_ident(val: str, label: str) -> str:
+    if not _SAFE_IDENT_RE.match(val):
+        raise ValueError(f"Unsafe {label}: {val!r}")
+    return val
+
+
+def _parse_take_directive(sql: str) -> Dict[str, str] | None:
+    """Parse optional `-- LANCE_TAKE: table=<t> columns=<c1,c2> count=<k> seed=<s>` header."""
+    body: str | None = None
+    for raw_line in sql.splitlines():
+        stripped = raw_line.lstrip()
+        if not stripped.startswith("--"):
+            continue
+        after_dashes = stripped[2:].lstrip()
+        if after_dashes.upper().startswith("LANCE_TAKE:"):
+            body = after_dashes[len("LANCE_TAKE:") :].strip()
+            break
+    if body is None:
+        return None
+    kv: Dict[str, str] = {}
+    for token in body.split():
+        if "=" not in token:
+            raise ValueError(f"Malformed LANCE_TAKE token (expected key=value): {token!r}")
+        k, v = token.split("=", 1)
+        kv[k.strip().lower()] = v.strip()
+    return kv
+
+
+def cmd_bulk_load(args: argparse.Namespace) -> None:
+    _ensure_no_local_shadow()
+    import lance
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    _assert_safe_ident(args.table_name, "table name")
+    filepath = os.path.realpath(args.filepath)
+    dataset_path = os.path.realpath(args.dataset_path)
+    os.makedirs(os.path.dirname(dataset_path), exist_ok=True)
+
+    storage_version = str(args.storage_version or "stable").strip().lower()
+    if storage_version not in _ALLOWED_STORAGE_VERSIONS:
+        raise ValueError(f"Unsupported Lance storage_version: {storage_version!r}")
+
+    compression = str(args.compression or "zstd").strip().lower()
+    if compression not in _ALLOWED_COMPRESSIONS:
+        raise ValueError(f"Unsupported Lance compression: {compression!r}")
+
+    tbl = pq.read_table(filepath)
+    if compression != "none":
+        meta = {"lance-encoding:compression": compression}
+        fields = []
+        for f in tbl.schema:
+            merged = dict(f.metadata or {})
+            merged.update({k.encode("utf-8"): v.encode("utf-8") for k, v in meta.items()})
+            fields.append(pa.field(f.name, f.type, nullable=f.nullable, metadata=merged))
+        tbl = tbl.cast(pa.schema(fields))
+
+    t0 = time.perf_counter()
+    write_kwargs: Dict[str, Any] = {
+        "mode": "overwrite",
+        "data_storage_version": storage_version,
+    }
+    if args.max_rows_per_file:
+        write_kwargs["max_rows_per_file"] = int(args.max_rows_per_file)
+    if args.max_rows_per_group:
+        write_kwargs["max_rows_per_group"] = int(args.max_rows_per_group)
+    lance.write_dataset(tbl, dataset_path, **write_kwargs)
+    duration = time.perf_counter() - t0
+
+    output = {
+        "status": "ok",
+        "action": "bulk_load",
+        "table": args.table_name,
+        "dataset_path": dataset_path,
+        "row_count": int(tbl.num_rows),
+        "num_columns": int(tbl.num_columns),
+        "duration_seconds": round(duration, 6),
+        "output_bytes": _dir_size_bytes(dataset_path),
+        "peak_rss_bytes": _peak_rss_bytes(),
+        "version": getattr(lance, "__version__", "unknown"),
+        "pyarrow_version": pa.__version__,
+    }
+    print(json.dumps(output))
+
+
+def _resolve_target_table(sql: str, manifest: Dict[str, str], explicit_table: str = "") -> tuple[str, str]:
+    if explicit_table:
+        _assert_safe_ident(explicit_table, "LANCE_TAKE table")
+        if explicit_table not in manifest:
+            raise KeyError(f"Table {explicit_table!r} not found in Lance manifest: {sorted(manifest)}")
+        return explicit_table, manifest[explicit_table]
+    for tbl_name in sorted(manifest.keys(), key=len, reverse=True):
+        if re.search(rf"\b{re.escape(tbl_name)}\b", sql):
+            return tbl_name, manifest[tbl_name]
+    if len(manifest) == 1:
+        tbl_name = next(iter(manifest.keys()))
+        return tbl_name, manifest[tbl_name]
+    raise ValueError(f"Could not match any manifest table {sorted(manifest)} in SQL query.")
+
+
+def cmd_query(args: argparse.Namespace) -> None:
+    _ensure_no_local_shadow()
+    import lance
+    import numpy as np
+
+    sql = args.sql if args.sql else sys.stdin.read()
+    sql = (sql or "").strip()
+    if not sql:
+        raise ValueError("Lance worker received empty SQL.")
+
+    with open(args.manifest_path, "r", encoding="utf-8") as fh:
+        manifest_raw = json.load(fh)
+    if not isinstance(manifest_raw, dict) or not manifest_raw:
+        raise ValueError(f"Empty or corrupt Lance table manifest: {args.manifest_path}")
+    manifest: Dict[str, str] = {str(k): str(v) for k, v in manifest_raw.items()}
+
+    take_spec = _parse_take_directive(sql)
+    tbl_name, ds_path = _resolve_target_table(
+        sql,
+        manifest,
+        explicit_table=(take_spec.get("table", "") if take_spec else ""),
+    )
+
+    t_init0 = time.perf_counter()
+    ds = lance.dataset(ds_path)
+    t_init1 = time.perf_counter()
+    init_seconds = t_init1 - t_init0
+
+    if take_spec is not None:
+        raw_cols = take_spec.get("columns", "")
+        cols: List[str] | None = (
+            [_assert_safe_ident(c.strip(), "column") for c in raw_cols.split(",") if c.strip()]
+            if raw_cols and raw_cols != "*"
+            else None
+        )
+        if "rows" in take_spec:
+            idxs = [int(x.strip()) for x in take_spec["rows"].split(",") if x.strip()]
+        elif "count" in take_spec:
+            k = int(take_spec["count"])
+            seed = int(take_spec.get("seed", "42"))
+            n_rows = ds.count_rows()
+            rng = np.random.default_rng(seed)
+            idxs = sorted(rng.choice(n_rows, size=min(k, n_rows), replace=False).tolist())
+        else:
+            raise ValueError("LANCE_TAKE requires either rows=<i1,i2,...> or count=<k>.")
+
+        t0 = time.perf_counter()
+        result_tbl = ds.take(idxs, columns=cols)
+        t1 = time.perf_counter()
+        mode = "take"
+    else:
+        # Execute SQL via Lance's embedded Rust DataFusion engine (`ds.sql`)
+        # Strip trailing semicolons which Lance's SQL builder does not expect
+        clean_sql = sql.rstrip().rstrip(";").strip()
+        builder = ds.sql(clean_sql).table_name(tbl_name)
+        q = builder.build()
+        t0 = time.perf_counter()
+        result_tbl = q.to_stream_reader().read_all()
+        t1 = time.perf_counter()
+        mode = "sql"
+
+    duration = t1 - t0
+    output = {
+        "status": "ok",
+        "action": "query",
+        "mode": mode,
+        "table": tbl_name,
+        "duration_seconds": duration,
+        "init_seconds": init_seconds,
+        "row_count": int(result_tbl.num_rows),
+        "num_columns": int(result_tbl.num_columns),
+        "peak_rss_bytes": _peak_rss_bytes(),
+        "version": getattr(lance, "__version__", "unknown"),
+    }
+    print(json.dumps(output))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Isolated Lance benchmark worker")
+    sub = parser.add_subparsers(dest="subcommand", required=True)
+
+    p_load = sub.add_parser("bulk_load")
+    p_load.add_argument("--dataset-path", required=True)
+    p_load.add_argument("--table-name", required=True)
+    p_load.add_argument("--filepath", required=True)
+    p_load.add_argument("--storage-version", default="stable")
+    p_load.add_argument("--compression", default="zstd")
+    p_load.add_argument("--max-rows-per-file", type=int, default=None)
+    p_load.add_argument("--max-rows-per-group", type=int, default=None)
+
+    p_q = sub.add_parser("query")
+    p_q.add_argument("--manifest-path", required=True)
+    p_q.add_argument("--sql", default=None)
+    p_q.add_argument("--engine-params", default=None)
+
+    args = parser.parse_args()
+    try:
+        if args.subcommand == "bulk_load":
+            cmd_bulk_load(args)
+        else:
+            cmd_query(args)
+    except Exception as exc:
+        err = {
+            "status": "error",
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        }
+        print(json.dumps(err), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

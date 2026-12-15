@@ -247,11 +247,15 @@ def test_dfv_captures_output_bytes_and_resets_on_read_query(tmp_path: Path) -> N
 
     write_dur = engine.run_query(f"COPY t TO '{out_file}' STORED AS PARQUET;", "p_write")
     assert write_dur is not None and write_dur >= 0.0
-    assert engine.get_last_run_metrics("p_write") == {"output_bytes": 10}
+    write_metrics = engine.get_last_run_metrics("p_write")
+    assert write_metrics["output_bytes"] == 10
+    assert write_metrics.get("peak_rss_bytes", 0) > 0
 
     read_dur = engine.run_query("SELECT 1;", "p_write")
     assert read_dur is not None and read_dur >= 0.0
-    assert engine.get_last_run_metrics("p_write") == {}
+    read_metrics = engine.get_last_run_metrics("p_write")
+    assert "output_bytes" not in read_metrics
+    assert read_metrics.get("peak_rss_bytes", 0) > 0
 
 
 def test_write_fragment_and_reporting_surface_output_bytes(

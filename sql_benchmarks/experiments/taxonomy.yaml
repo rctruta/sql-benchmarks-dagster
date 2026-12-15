@@ -45,6 +45,10 @@ suites:
   transport:        [transport]
   variant_read:     [analytical, columnar, cross-engine]
   variant_write:    [columnar]
+  wide_schema:              [analytical, columnar, cross-engine]
+  wide_vector_take:         [columnar, cross-engine, memory]
+  multimodal_hybrid_flat:   [columnar, cross-engine, selectivity, memory]
+  multimodal_hybrid_variant: [columnar, cross-engine, selectivity, memory]
 
 capsules:
   # Explicit overrides / extra tags for specific committed capsules.

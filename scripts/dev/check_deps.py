@@ -44,6 +44,12 @@ PYPROJECT = os.path.join(REPO_ROOT, "pyproject.toml")
 # scanned trees are detected dynamically by _local_modules()).
 FIRST_PARTY = {"sql_benchmarks", "sql_benchmarks_tests"}
 
+# Known import-name -> PyPI distribution aliases for isolated-worker optional extras
+# that are intentionally not installed in the core environment.
+IMPORT_TO_DIST_ALIASES = {
+    "lance": "pylance",
+}
+
 # Runtime-loaded plugins that no `import` statement reveals: if the trigger text
 # appears anywhere in the source, the listed distributions must be declared.
 RUNTIME_PLUGIN_TRIGGERS = {
@@ -157,7 +163,7 @@ def find_missing():
             for dist in dists:
                 if _norm(dist) not in declared:
                     missing_import[_norm(dist)] = version(dist)
-        elif _norm(top) not in declared:           # not installed AND not declared by name
+        elif _norm(IMPORT_TO_DIST_ALIASES.get(top, top)) not in declared:  # not installed AND not declared
             missing_import[_norm(top)] = None
 
     text = _source_text()

@@ -1,0 +1,41 @@
+meta:
+  name: 'Multimodal Hybrid Parquet Variant: Native DuckDB 2.0 Control'
+  tier: verified
+  description: 'Fairness control paired with multimodal_hybrid_variant (f9ee32f8)
+    and multimodal_hybrid_flat (2be8ce91): ingests the exact same 50k x {768, 4096}
+    Parquet Variant + FLBA vector files into native .duckdb tables (external_parquet:
+    false) so DuckDB 2.0 Variant subcolumn pruning is measured without duckdb/duckdb#30016
+    alongside ingest Write_Seconds and Peak_RSS_MB.'
+  experiment_id: e9087f8d
+dataset:
+  source: sql_benchmarks.plugins.data_sources.wide_storage_gen
+  tables:
+    mm:
+      mode: multimodal_hybrid
+      codec: zstd
+      seed: 42
+      row_group_size: 65536
+      external_parquet: false
+definitions:
+  rows:
+    n50k: 50000
+  dim:
+    d768: 768
+    d4096: 4096
+  metadata_format:
+    unshredded: variant_unshredded
+    shredded: variant_shredded
+execution:
+  test_suite: multimodal_hybrid_variant
+  replication: 3
+  engines:
+  - duckdb_2_0
+  matrix:
+    rows:
+    - n50k
+    dim:
+    - d4096
+    - d768
+    metadata_format:
+    - shredded
+    - unshredded

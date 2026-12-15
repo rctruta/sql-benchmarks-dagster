@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "timestamp": "2026-12-15T00:15:03.825686",
+    "experiment_id": "ec352ccb",
+    "dagster_run_id": "30feb867-d971-458f-8c03-6ca47e32a284",
+    "engine": "duckdb_2_0",
+    "asset": "e_ec352ccb__duckdb_2_0_benchmark_q3_medium_proj_32cols",
+    "partition": "c32_rg4k_n50k"
+  },
+  "metrics": {
+    "duration_seconds": 0.016823111412425835,
+    "durations_raw": [
+      0.01676679216325283,
+      0.016831709071993828,
+      0.01687083300203085
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 90226688,
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      90226688,
+      91324416,
+      89915392
+    ]
+  },
+  "parameters": {
+    "num_cols": 32,
+    "row_group_size": 4096,
+    "rows": 50000
+  }
+}

@@ -46,6 +46,7 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
     filepath = os.path.realpath(args.filepath)
 
     os.makedirs(os.path.dirname(args.db_path), exist_ok=True)
+    t0 = time.perf_counter()
     with duckdb.connect(args.db_path, read_only=False) as con:
         rel = con.read_parquet(filepath)
         if getattr(args, "external_parquet", False):
@@ -53,12 +54,16 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
         else:
             con.sql(f"DROP TABLE IF EXISTS {args.table_name}")
             rel.to_table(args.table_name)
+    write_seconds = time.perf_counter() - t0
+    db_size_bytes = os.path.getsize(args.db_path) if os.path.isfile(args.db_path) else 0
 
     output = {
         "status": "ok",
         "action": "bulk_load",
         "table": args.table_name,
         "version": duckdb.__version__,
+        "write_seconds": write_seconds,
+        "db_size_bytes": db_size_bytes,
     }
     print(json.dumps(output))
 

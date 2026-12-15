@@ -1,0 +1,40 @@
+meta:
+  name: "Wide-Vector Random Take: Native DuckDB 2.0 Control"
+  tier: "verified"
+  description: >-
+    Fairness control paired with wide_vector_take_encoding (2510cefb): materializes
+    the exact same 50k x {768, 4096, 8192} float16 datasets (FSL and FLBA) into
+    native .duckdb tables (external_parquet: false) so ingested DuckDB 2.0 is
+    compared apples-to-apples against ingested Lance v2.2 with Write_Seconds and
+    per-process Peak_RSS_MB recorded on every cell.
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.wide_storage_gen"
+  tables:
+    vec:
+      mode: "wide_vector"
+      codec: "zstd"
+      seed: 42
+      page_layout: "default"
+      external_parquet: false
+
+definitions:
+  rows:
+    n50k: 50000
+  dim:
+    d768: 768
+    d4096: 4096
+    d8192: 8192
+  encoding:
+    fsl: "fsl"
+    flba: "flba"
+
+execution:
+  test_suite: "wide_vector_take"
+  replication: 3
+  engines:
+    - "duckdb_2_0"
+  matrix:
+    rows: ["n50k"]
+    dim: ["d768", "d4096", "d8192"]
+    encoding: ["fsl", "flba"]

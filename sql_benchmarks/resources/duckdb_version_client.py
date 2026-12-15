@@ -14,6 +14,13 @@ from .duckdb_client import refuse_cold
 logger = logging.getLogger("dagster")
 
 _INITIALIZED_DB_FILES: set = set()
+_LAST_RUN_METRICS: Dict[tuple[str, str], Dict[str, Any]] = {}
+_BULK_LOAD_METRICS: Dict[tuple[str, str], Dict[str, Any]] = {}
+
+
+def _normalize_ru_maxrss_to_bytes(raw_rss: int) -> int:
+    """Normalize resource.getrusage ru_maxrss (bytes on macOS, KiB on Linux) to bytes."""
+    return int(raw_rss) if sys.platform == "darwin" else int(raw_rss) * 1024
 
 
 def _find_uv_bin() -> str:
@@ -104,6 +111,20 @@ class DuckDBVersionClient:
                 f"DuckDB {self.version} bulk_load failed (code {result.returncode}): "
                 f"{result.stderr or result.stdout}"
             )
+        lines = [line.strip() for line in result.stdout.strip().splitlines() if line.strip()]
+        if lines:
+            try:
+                payload = json.loads(lines[-1])
+            except json.JSONDecodeError:
+                payload = {}
+            if isinstance(payload, dict):
+                cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
+                bulk_meta: Dict[str, Any] = {}
+                if payload.get("write_seconds") is not None:
+                    bulk_meta["write_seconds"] = float(payload["write_seconds"])
+                if payload.get("db_size_bytes") is not None:
+                    bulk_meta["db_size_bytes"] = int(payload["db_size_bytes"])
+                _BULK_LOAD_METRICS[cache_key] = bulk_meta
 
     def run_query(
         self,
@@ -157,8 +178,25 @@ class DuckDBVersionClient:
         try:
             lines = [line.strip() for line in result.stdout.strip().splitlines() if line.strip()]
             payload = json.loads(lines[-1])
-            return float(payload["duration_seconds"])
+            duration = float(payload["duration_seconds"])
         except Exception as e:
             raise RuntimeError(
                 f"Failed to parse DuckDB worker output: {result.stdout!r}. Error: {e}"
             )
+
+        cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
+        metrics: Dict[str, Any] = {}
+        bulk_meta = _BULK_LOAD_METRICS.get(cache_key) or {}
+        if bulk_meta.get("write_seconds") is not None:
+            metrics["write_seconds"] = float(bulk_meta["write_seconds"])
+        if payload.get("peak_rss") is not None:
+            metrics["peak_rss_bytes"] = _normalize_ru_maxrss_to_bytes(int(payload["peak_rss"]))
+        if payload.get("version"):
+            metrics["duckdb_version"] = str(payload["version"])
+        _LAST_RUN_METRICS[cache_key] = metrics
+        return duration
+
+    def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
+        """Return auxiliary telemetry (peak_rss_bytes, duckdb_version) from the last run."""
+        cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
+        return dict(_LAST_RUN_METRICS.get(cache_key) or {})

@@ -1,0 +1,200 @@
+{
+  "rows": 50000,
+  "num_columns": 32,
+  "file_size_bytes": 8602419,
+  "parquet_footer_bytes": 6813,
+  "columns": {
+    "id": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 50000,
+      "dtype": "Int64"
+    },
+    "group_key": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 64,
+      "dtype": "Int32"
+    },
+    "filter_val": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 50000,
+      "dtype": "Float64"
+    },
+    "metric_0": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49986,
+      "dtype": "Float32"
+    },
+    "metric_1": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49985,
+      "dtype": "Float32"
+    },
+    "metric_2": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49977,
+      "dtype": "Float32"
+    },
+    "metric_3": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49977,
+      "dtype": "Float32"
+    },
+    "metric_4": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49969,
+      "dtype": "Float32"
+    },
+    "metric_5": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49972,
+      "dtype": "Float32"
+    },
+    "metric_6": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49973,
+      "dtype": "Float32"
+    },
+    "metric_7": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49969,
+      "dtype": "Float32"
+    },
+    "metric_8": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49966,
+      "dtype": "Float32"
+    },
+    "metric_9": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49965,
+      "dtype": "Float32"
+    },
+    "metric_10": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49968,
+      "dtype": "Float32"
+    },
+    "metric_11": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49962,
+      "dtype": "Float32"
+    },
+    "metric_12": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49961,
+      "dtype": "Float32"
+    },
+    "metric_13": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49939,
+      "dtype": "Float32"
+    },
+    "metric_14": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49940,
+      "dtype": "Float32"
+    },
+    "metric_15": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49936,
+      "dtype": "Float32"
+    },
+    "metric_16": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49947,
+      "dtype": "Float32"
+    },
+    "metric_17": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49938,
+      "dtype": "Float32"
+    },
+    "metric_18": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49935,
+      "dtype": "Float32"
+    },
+    "metric_19": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49941,
+      "dtype": "Float32"
+    },
+    "metric_20": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49933,
+      "dtype": "Float32"
+    },
+    "metric_21": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49930,
+      "dtype": "Float32"
+    },
+    "metric_22": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49938,
+      "dtype": "Float32"
+    },
+    "metric_23": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49948,
+      "dtype": "Float32"
+    },
+    "metric_24": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49928,
+      "dtype": "Float32"
+    },
+    "metric_25": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49935,
+      "dtype": "Float32"
+    },
+    "metric_26": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49899,
+      "dtype": "Float32"
+    },
+    "metric_27": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49902,
+      "dtype": "Float32"
+    },
+    "metric_28": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 49906,
+      "dtype": "Float32"
+    }
+  }
+}
