@@ -15,12 +15,13 @@ dataset:
   tables:
     wide:
       mode: "wide_schema"
-      rows: 50000
       codec: "zstd"
       seed: 42
       external_parquet: true
 
 definitions:
+  rows:
+    n50k: 50000
   num_cols:
     c32: 32
     c256: 256
@@ -38,5 +39,6 @@ execution:
     - "dfv"
     - "duckdb_2_0"
   matrix:
+    rows: ["n50k"]
     num_cols: ["c32", "c256", "c1024", "c4096"]
     row_group_size: ["rg4k", "rg64k"]
