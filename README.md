@@ -52,9 +52,9 @@ flowchart TD
 
     ENG --> SEAL["Capsule Finalizer & Sealer<br/>Pydantic README.md + CSV + raw JSON fragments<br/>+ canonical SHA-256 integrity.seal"]
 
-    SEAL --> CLI["CLI Verify & Plot<br/>sqlbench verify / sqlbench plot (uvx)"]
-    SEAL --> API["FastAPI REST Surface<br/>/v1/catalog, /v1/results, /v1/projections"]
-    API --> MCP["Standalone MCP Server<br/>sqlbench-mcp (15 tools, in-process ASGI)"]
+    SEAL --> CLI["CLI Verify, Plot & Host Check<br/>sqlbench verify / plot / host-check (uvx)"]
+    SEAL --> API["FastAPI REST Surface<br/>/v1/catalog, /v1/results, /v1/host/quietness"]
+    API --> MCP["Standalone MCP Server<br/>sqlbench-mcp (16 tools, in-process ASGI)"]
 ```
 
 ---
@@ -68,7 +68,8 @@ flowchart TD
    - **DataFusion Variant (`dfv`):** Fresh `dfv` subprocess per iteration parsing DataFusion's internal query-only `Elapsed` timer (matching `duckdb_worker.py` 1:1) and recording exact `output_bytes` on `COPY` write benchmarks.
    - *OS page-cache note:* On macOS, OS page-cache eviction is not guaranteed; DuckDB and `dfv` enforce an explicit `cold=False` contract (and optional `fsync_output=True` durability checks) rather than claiming unverified OS-cold runs.
 3. **Self-Documenting, Tamper-Evident Capsules:** Every finalized capsule writes a frozen Pydantic-validated `README.md` (`extra="forbid"`) and seals every file under a canonical cross-OS SHA-256 digest (`integrity.seal`).
-4. **Standalone MCP Server & REST API:** `sqlbench-mcp` mounts the FastAPI read surface in-process over ASGI (zero background server required), exposing 15 agent tools including `list_published_capsules` (sorted newest-first with `suite`/`engine`/`tier`/`tracked_only` filters), `verify_capsule`, `get_capsule_readme`, `analyze_experiment`, `compare_experiments`, and read-only inline `plot_capsule` (returns in-memory PNG `ImageContent`). See [AGENTS.md](AGENTS.md).
+4. **Standalone MCP Server & REST API:** `sqlbench-mcp` mounts the FastAPI read surface in-process over ASGI (zero background server required), exposing 16 agent tools including `check_host_quietness` (pre-flight CPU/load/RAM check), `list_published_capsules` (sorted newest-first with `suite`/`engine`/`tier`/`tracked_only` filters), `verify_capsule`, `get_capsule_readme`, `analyze_experiment`, `compare_experiments`, and read-only inline `plot_capsule` (returns in-memory PNG `ImageContent`). See [AGENTS.md](AGENTS.md).
+5. **Pre-Flight Host Quietness Gate:** Before running `tier: verified` experiments, the coordinator and `/v1/experiments` sample host CPU%, 1-min load per logical core, and available RAM (`sqlbench host-check` / `GET /v1/host/quietness` / MCP `check_host_quietness`). Busy hosts block `verified` runs (HTTP `503` / `[BLOCKED]` with actionable remediation) unless explicitly overridden (`--allow-busy-host` / `allow_busy_host=True` / `SB_ALLOW_BUSY_HOST=1`), and every run stamps its pre-flight reading and override flag into `metadata_<id>.json`.
 
 ---
 
@@ -186,7 +187,7 @@ Independent measurement of DuckDB's **Quack** protocol (beta, v1.5.3):
 ├── sql_benchmarks/
 │   ├── api/                    # FastAPI REST endpoints, projections, & published library
 │   ├── assets/                 # Dagster asset factories, ingestion, & reporting
-│   ├── mcp/                    # Standalone FastMCP server (`sqlbench-mcp`, 15 tools)
+│   ├── mcp/                    # Standalone FastMCP server (`sqlbench-mcp`, 16 tools)
 │   ├── plugins/data_sources/   # Seeded synthetic, TPC-H, & zero-copy Parquet loaders
 │   ├── resources/              # Engine adapters (DuckDB 1.5/2.0, dfv, Postgres, Quack, TypeDB, Actian)
 │   ├── scripts/sql/            # 18 benchmark suites across 12 taxonomy categories

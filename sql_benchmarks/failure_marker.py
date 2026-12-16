@@ -10,7 +10,7 @@ Atomic write (tmp + rename) so a concurrent status poll never reads a half-file.
 Schema:
     {
       "experiment_id": "<id>",
-      "stage": "execution" | "drift" | "no_results" | "coordinator_exception",
+      "stage": "host_quietness" | "execution" | "drift" | "no_results" | "coordinator_exception",
       "error": "<one-line summary>",
       "timestamp": <epoch seconds>,
       "traceback": "<optional multi-line traceback>"

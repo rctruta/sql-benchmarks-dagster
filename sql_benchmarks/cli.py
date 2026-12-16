@@ -36,7 +36,7 @@ from .constants import EXPERIMENTS_DIR, EXPERIMENT_EXTENSIONS, PROCESSED_SUFFIX
 
 # Known subcommands. Anything not in this set falls through to the legacy
 # "positional target" behavior so `sqlbench <file>` keeps working.
-SUBCOMMANDS = {"run", "project", "verify", "plot"}
+SUBCOMMANDS = {"run", "project", "verify", "plot", "host-check"}
 
 
 def _is_safe_path(path: str, base: str) -> bool:
@@ -67,7 +67,13 @@ def resolve_targets(target_input: str) -> list:
     return []
 
 
-def _cmd_run(target: str, auto: bool) -> int:
+def _cmd_run(
+    target: str,
+    auto: bool,
+    *,
+    allow_busy_host: bool = False,
+    quiet_gate: str | None = None,
+) -> int:
     from .coordinator import ExperimentCoordinator
 
     targets = resolve_targets(target)
@@ -78,12 +84,49 @@ def _cmd_run(target: str, auto: bool) -> int:
     overall_success = True
     for t in targets:
         print(f"\n>>> COORDINATING: {os.path.basename(t)}")
-        coordinator = ExperimentCoordinator(t, headless=auto)
+        coordinator = ExperimentCoordinator(
+            t,
+            headless=auto,
+            allow_busy_host=allow_busy_host,
+            quiet_gate=quiet_gate,
+        )
         if not coordinator.run():
             overall_success = False
             if not auto:
                 break  # Stop on first failure in interactive mode
     return 0 if overall_success else 1
+
+
+def _cmd_host_check(
+    *,
+    as_json: bool = False,
+    max_cpu_percent: float | None = None,
+    max_load_per_core: float | None = None,
+    min_available_ram_gb: float | None = None,
+    sample_seconds: float = 0.5,
+) -> int:
+    from .utils.host_quietness import measure_host_quietness
+
+    report = measure_host_quietness(
+        sample_seconds=sample_seconds,
+        max_cpu_percent=max_cpu_percent,
+        max_load_per_core=max_load_per_core,
+        min_available_ram_gb=min_available_ram_gb,
+    )
+    if as_json:
+        print(json.dumps(report.model_dump(), indent=2))
+    else:
+        badge = "QUIET" if report.quiet else "BUSY"
+        print(f"[HOST {badge}] {report.to_summary()}")
+        if report.reasons:
+            print("Reasons:")
+            for reason in report.reasons:
+                print(f"  - {reason}")
+        if report.remediation:
+            print("Remediation:")
+            for step in report.remediation:
+                print(f"  - {step}")
+    return 0 if report.quiet else 1
 
 
 def _cmd_project(projection: str, exp_id: str) -> int:
@@ -237,7 +280,26 @@ def main():
         parser = argparse.ArgumentParser(description="sqlbench — legacy positional invocation")
         parser.add_argument("target", help="YAML file or directory (e.g., 'queue')")
         parser.add_argument("--auto", action="store_true", help="Automated mode")
+        parser.add_argument(
+            "--allow-busy-host",
+            action="store_true",
+            help="Proceed even if the host fails the pre-flight quietness gate (disclosed in metadata)",
+        )
+        parser.add_argument(
+            "--no-quiet-gate",
+            action="store_true",
+            help="Disable the pre-flight host quietness gate for this invocation",
+        )
         args = parser.parse_args()
+        if args.allow_busy_host or args.no_quiet_gate:
+            sys.exit(
+                _cmd_run(
+                    args.target,
+                    args.auto,
+                    allow_busy_host=args.allow_busy_host,
+                    quiet_gate="off" if args.no_quiet_gate else None,
+                )
+            )
         sys.exit(_cmd_run(args.target, args.auto))
 
     # New subcommand parser
@@ -247,6 +309,41 @@ def main():
     p_run = sub.add_parser("run", help="Run experiment(s)")
     p_run.add_argument("target", help="YAML file or directory (e.g., 'queue')")
     p_run.add_argument("--auto", action="store_true", help="Automated mode")
+    p_run.add_argument(
+        "--allow-busy-host",
+        action="store_true",
+        help="Proceed even if the host fails the pre-flight quietness gate (disclosed in metadata)",
+    )
+    p_run.add_argument(
+        "--no-quiet-gate",
+        action="store_true",
+        help="Disable the pre-flight host quietness gate for this invocation",
+    )
+
+    p_hc = sub.add_parser(
+        "host-check",
+        help="Check whether host CPU, load average, and RAM meet quietness thresholds",
+    )
+    p_hc.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    p_hc.add_argument("--max-cpu", type=float, default=None, help="Max CPU%% threshold (default: 25.0)")
+    p_hc.add_argument(
+        "--max-load-per-core",
+        type=float,
+        default=None,
+        help="Max 1-min load per logical core (default: 0.75)",
+    )
+    p_hc.add_argument(
+        "--min-ram-gb",
+        type=float,
+        default=None,
+        help="Min available RAM in GB (default: 2.0)",
+    )
+    p_hc.add_argument(
+        "--sample-seconds",
+        type=float,
+        default=0.5,
+        help="CPU sampling window in seconds (default: 0.5)",
+    )
 
     p_proj = sub.add_parser("project",
                             help="Print a granular projection over a completed experiment")
@@ -387,7 +484,26 @@ def main():
 
     args = parser.parse_args()
     if args.cmd == "run":
+        if args.allow_busy_host or args.no_quiet_gate:
+            sys.exit(
+                _cmd_run(
+                    args.target,
+                    args.auto,
+                    allow_busy_host=args.allow_busy_host,
+                    quiet_gate="off" if args.no_quiet_gate else None,
+                )
+            )
         sys.exit(_cmd_run(args.target, args.auto))
+    elif args.cmd == "host-check":
+        sys.exit(
+            _cmd_host_check(
+                as_json=args.as_json,
+                max_cpu_percent=args.max_cpu,
+                max_load_per_core=args.max_load_per_core,
+                min_available_ram_gb=args.min_ram_gb,
+                sample_seconds=args.sample_seconds,
+            )
+        )
     elif args.cmd == "project":
         sys.exit(_cmd_project(args.projection, args.exp_id))
     elif args.cmd == "verify":

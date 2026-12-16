@@ -163,6 +163,7 @@ class CapsuleCard(BaseModel):
     matrix_dimensions: Dict[str, List[str]] = Field(default_factory=dict)
     engine_params: Dict[str, str] = Field(default_factory=dict)
     environment: CapsuleEnvironment
+    host_quietness_summary: Optional[str] = None
     results: List[CapsuleResultRow] = Field(default_factory=list)
     max_summary_rows: int = Field(default=DEFAULT_MAX_SUMMARY_ROWS, ge=1)
     artifacts: List[CapsuleArtifactLink] = Field(default_factory=list)
@@ -385,6 +386,25 @@ def _discover_artifacts(
     return links
 
 
+def _format_host_quietness(raw_hq: Any) -> Optional[str]:
+    if not isinstance(raw_hq, dict) or not raw_hq:
+        return None
+    status = _sanitize_cell(raw_hq.get("status") or "unknown")
+    parts: List[str] = []
+    if isinstance(raw_hq.get("cpu_percent"), (int, float)):
+        parts.append(f"CPU {float(raw_hq['cpu_percent']):.1f}%")
+    if isinstance(raw_hq.get("load_1m"), (int, float)):
+        load_str = f"load {float(raw_hq['load_1m']):.2f}"
+        if isinstance(raw_hq.get("load_per_core"), (int, float)):
+            load_str += f" ({float(raw_hq['load_per_core']):.2f}/core)"
+        parts.append(load_str)
+    if isinstance(raw_hq.get("ram_available_gb"), (int, float)):
+        parts.append(f"{float(raw_hq['ram_available_gb']):.1f} GB RAM free")
+    override_tag = " [override_used=true]" if raw_hq.get("override_used") else ""
+    detail = f" ({', '.join(parts)})" if parts else ""
+    return f"{status}{override_tag}{detail}"
+
+
 def build_capsule_card(
     capsule_dir: str | Path,
     *,
@@ -480,6 +500,7 @@ def build_capsule_card(
         matrix_dimensions=matrix_dimensions,
         engine_params=engine_params,
         environment=env,
+        host_quietness_summary=_format_host_quietness(run_meta.get("host_quietness")),
         results=results,
         max_summary_rows=max_summary_rows,
         artifacts=artifacts,

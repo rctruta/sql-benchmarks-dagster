@@ -100,7 +100,7 @@ CONFIG_BUILDER = SpecialistRole(
         # models derive workflow from schema alone; this tests whether that
         # extends to knowledge reuse.)
         "list_categories", "list_suites", "search_published_capsules",
-        "list_templates", "get_template", "submit_experiment",
+        "list_templates", "get_template", "check_host_quietness", "submit_experiment",
     ],
     system_prompt=_CONFIG_BUILDER_PROMPT,
     max_turns=15,

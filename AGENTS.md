@@ -191,6 +191,14 @@ Each engine receives ONLY its own `engine_params` namespace.
   artifact of one lucky replication.
 - **Failure capsules**: a failed run leaves config + partial logs for root-cause analysis;
   adjust the YAML and resubmit — the new ID will reflect the change.
+- **Pre-flight host quietness gate**: before submitting a `tier: verified` run, call
+  `check_host_quietness()` (MCP), `GET /v1/host/quietness` (REST), or `sqlbench host-check`
+  (CLI). Verified runs are blocked (`HTTP 503`, `error: "host_busy"`, or coordinator failure
+  stage `host_quietness`) when CPU% > `25%` (`SB_QUIET_MAX_CPU_PCT`), 1-min load/core > `0.75`
+  (`SB_QUIET_MAX_LOAD_PER_CORE`), or free RAM < `2.0 GB` (`SB_QUIET_MIN_RAM_GB`). Exploratory
+  runs warn only. Override explicitly with `--allow-busy-host`, `allow_busy_host=True`, or
+  `SB_ALLOW_BUSY_HOST=1` (permanently disclosed as `override_used: true` in `metadata_<id>.json`);
+  disable entirely for CI smoke tests with `SB_QUIET_GATE=off` (or `--no-quiet-gate`).
 
 ---
 
