@@ -1,0 +1,41 @@
+# experiment_id: 7c48de15  (run conditions: metadata_7c48de15.json)
+meta:
+  name: "Parquet Variant Write Durability Spot-Check (6-Field Sparse, fsync=true)"
+  tier: "verified"
+  description: >-
+    3-cell NVMe durability verification for dfv Parquet Variant writes with
+    fsync_output=true across unshredded, 5-field envelope, and 6-field sparse
+    shredding (adding commit.record.text ~9% non-null, matching
+    datafusion-variant#226) on zstd(3) + rg64k (1M Bluesky rows, replication=3).
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.passthrough_parquet_loader"
+  tables:
+    bluesky: {}
+  paths:
+    bluesky: "${DFV_VARIANT_INPUT}"
+
+definitions:
+  shredding:
+    unshredded: ""
+    envelope: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR>>"}')
+    sparse: >-
+      OPTIONS ('variant.shredding' '{"data": "STRUCT<kind VARCHAR, did VARCHAR, time_us BIGINT, commit STRUCT<collection VARCHAR, operation VARCHAR, record STRUCT<text VARCHAR>>>"}')
+  dfv.compression:
+    zstd3: "zstd(3)"
+  dfv.max_row_group_size:
+    rg64k: 65536
+
+execution:
+  test_suite: "variant_write"
+  replication: 3
+  engines:
+    - "dfv"
+  engine_params:
+    dfv:
+      fsync_output: true
+  matrix:
+    shredding: ["unshredded", "envelope", "sparse"]
+    dfv.compression: ["zstd3"]
+    dfv.max_row_group_size: ["rg64k"]

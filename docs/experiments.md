@@ -65,10 +65,12 @@ python scripts/tools/gen_experiment_catalog.py
 | [`f9ee32f8`](../sql_benchmarks/experiments/results/f9ee32f8/) | Multimodal Hybrid Storage Frontier: Parquet Variant Shredded vs Unshredded + FLBA Vectors | verified | dfv, duckdb_2_0 | multimodal_hybrid_variant | ✓ |
 | [`d60c474a`](../sql_benchmarks/experiments/results/d60c474a/) | Parquet Variant Row-Group U-Curve Read Sweep | verified | dfv, duckdb_2_0 | variant_read | ✓ |
 | [`02c9a581`](../sql_benchmarks/experiments/results/02c9a581/) | Parquet Variant Row-Group U-Curve Write Sweep | verified | dfv | variant_write | ✓ |
+| [`7c48de15`](../sql_benchmarks/experiments/results/7c48de15/) | Parquet Variant Write Durability Spot-Check (6-Field Sparse, fsync=true) | verified | dfv | variant_write | ✓ |
 | [`1776d796`](../sql_benchmarks/experiments/results/1776d796/) | Parquet Variant Write Durability Spot-Check (fsync=true) | verified | dfv | variant_write | ✓ |
 | [`b833cf71`](../sql_benchmarks/experiments/results/b833cf71/) | Parquet Variant Write Durability Spot-Check (fsync=true) | verified | dfv | variant_write | ✓ |
 | [`c6fdb60a`](../sql_benchmarks/experiments/results/c6fdb60a/) | Parquet Variant Write Matrix | verified | dfv | variant_write | ✓ |
 | [`da65c7db`](../sql_benchmarks/experiments/results/da65c7db/) | Parquet Variant Write Matrix | verified | dfv | variant_write | ✓ |
+| [`5dd448c0`](../sql_benchmarks/experiments/results/5dd448c0/) | Parquet Variant Write Matrix (6-Field Sparse) | verified | dfv | variant_write | ✓ |
 | [`b8e2bfaf`](../sql_benchmarks/experiments/results/b8e2bfaf/) | Quack Execution Modes: Attach vs Pushdown vs In-Process | — | duckdb, quack, quack_pushdown | analytical_wall | ✓ |
 | [`25b0e134`](../sql_benchmarks/experiments/results/25b0e134/) | Quack Pushdown Residual: Thread-Scaling Probe | — | duckdb, quack_pushdown | analytical_wall | ✓ |
 | [`28f7aa1c`](../sql_benchmarks/experiments/results/28f7aa1c/) | Quack Selectivity: does attach mode push predicates down? | — | duckdb, quack, quack_pushdown, postgres | selectivity | ✓ |
@@ -81,5 +83,5 @@ python scripts/tools/gen_experiment_catalog.py
 | [`ec77fa37`](../sql_benchmarks/experiments/results/ec77fa37/) | Wide-Vector Random Take: Native DuckDB 2.0 Control | verified | duckdb_2_0 | wide_vector_take | ✓ |
 | [`253e71ab`](../sql_benchmarks/experiments/results/253e71ab/) | — | — | duckdb_1_5, duckdb_2_0 | analytical_wall | ✓ |
 
-*25 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
+*27 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
 <!-- CATALOG:END -->
