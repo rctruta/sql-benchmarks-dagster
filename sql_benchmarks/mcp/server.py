@@ -224,20 +224,57 @@ async def recommend_engine(suite: str | None = None, scale: str | None = None) -
 
 
 @mcp.tool()
-async def submit_experiment(config_yaml: str) -> dict:
+async def check_host_quietness(
+    max_cpu_percent: float | None = None,
+    max_load_per_core: float | None = None,
+    min_available_ram_gb: float | None = None,
+) -> dict:
+    """
+    Sample host CPU utilization, 1/5/15-min load averages, and free RAM against
+    quietness thresholds BEFORE submitting a ``tier: verified`` benchmark.
+
+    Returns ``status`` (``"quiet"`` | ``"busy"``), ``quiet`` bool, measured
+    readings, breached ``reasons``, and actionable ``remediation`` steps.
+    Works with zero running API server (in-process ASGI).
+
+    Args:
+        max_cpu_percent: Optional max CPU%% threshold override (default 25.0).
+        max_load_per_core: Optional max 1-min load per logical core (default 0.75).
+        min_available_ram_gb: Optional min free RAM in GB (default 2.0).
+    """
+    params: dict[str, str] = {}
+    if max_cpu_percent is not None:
+        params["max_cpu_percent"] = str(max_cpu_percent)
+    if max_load_per_core is not None:
+        params["max_load_per_core"] = str(max_load_per_core)
+    if min_available_ram_gb is not None:
+        params["min_available_ram_gb"] = str(min_available_ram_gb)
+    return await _get("/v1/host/quietness", params or None)
+
+
+@mcp.tool()
+async def submit_experiment(config_yaml: str, allow_busy_host: bool = False) -> dict:
     """
     Submit a new benchmark experiment. The experiment will run asynchronously.
-    Use get_experiment_status() to poll for completion, then get_result() to
-    retrieve data.
+    Use get_experiment_status() to poll for completion, then analyze_experiment()
+    to retrieve data.
 
     If this exact experiment has been run before (same config + SQL + code),
-    it returns status "duplicate" and you can immediately call get_result().
+    it returns status "duplicate" and you can immediately read its results.
+
+    HOST QUIETNESS GATE: ``tier: verified`` submissions are rejected (HTTP 503
+    with ``error="host_busy"`` + remediation) when the host exceeds quiet
+    thresholds. Call ``check_host_quietness()`` first, or pass
+    ``allow_busy_host=True`` to proceed with an explicit override recorded in
+    capsule metadata.
 
     CRITICAL: For dataset.tables.*.rows, you MUST use a string alias that maps 
     to definitions.rows, NOT a literal integer. Literal integers will be rejected.
 
     Args:
         config_yaml: YAML string defining the experiment (dataset, engines, matrix).
+        allow_busy_host: If True, bypass the verified-tier busy-host block and
+            disclose ``override_used=true`` in capsule metadata.
     """
     # The ONLY tool that genuinely requires a running server, and the reason
     # is not stylistic. Submitting hands the work to ExperimentCoordinator via
@@ -262,7 +299,10 @@ async def submit_experiment(config_yaml: str) -> dict:
             ),
         }
     async with httpx.AsyncClient(base_url=API_BASE, timeout=30) as c:
-        resp = await c.post("/v1/experiments", json={"config_yaml": config_yaml})
+        resp = await c.post(
+            "/v1/experiments",
+            json={"config_yaml": config_yaml, "allow_busy_host": bool(allow_busy_host)},
+        )
         return _decode_json_response(resp)
 
 

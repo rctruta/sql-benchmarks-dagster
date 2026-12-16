@@ -7,6 +7,7 @@ from ...capsule_registry import check_registry
 from ...constants import CONFIG_ARCHIVE_DIR, EXPERIMENTS_DIR, RESULTS_DIR, ROOT_DIR
 from ...coordinator import ExperimentCoordinator
 from ...utils.hasher import generate_experiment_hash
+from ...utils.host_quietness import evaluate_quietness_gate
 from ...validation import validate_experiment_config
 from ..data.reader import ResultReader
 from ..models.experiments import ExperimentStatus, ExperimentSubmitRequest, ExperimentSubmitResponse
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/v1/experiments", tags=["experiments"])
 _reader = ResultReader()
 
 
-def _run_experiment(yaml_path: str):
+def _run_experiment(yaml_path: str, allow_busy_host: bool = False):
     """FastAPI BackgroundTask entry point.
 
     Wraps the coordinator so any exception the coordinator's own failure-marker
@@ -26,7 +27,11 @@ def _run_experiment(yaml_path: str):
     from ...constants import RESULTS_DIR
     from ...failure_marker import write_failure_marker, has_failure
 
-    coordinator = ExperimentCoordinator(yaml_path, headless=True)
+    coordinator = ExperimentCoordinator(
+        yaml_path,
+        headless=True,
+        allow_busy_host=allow_busy_host,
+    )
     try:
         coordinator.run()
     except Exception as e:
@@ -86,15 +91,33 @@ def submit_experiment(body: ExperimentSubmitRequest, background_tasks: Backgroun
             ),
         )
 
+    tier = (config.get("meta") or {}).get("tier")
+    quiet_decision = evaluate_quietness_gate(
+        tier,
+        allow_busy_host=body.allow_busy_host,
+    )
+    if not quiet_decision.allowed:
+        raise HTTPException(
+            status_code=503,
+            detail=quiet_decision.to_rejection_payload(experiment_id=exp_id),
+        )
+
     queue_dir = os.path.join(EXPERIMENTS_DIR, "queue")
     os.makedirs(queue_dir, exist_ok=True)
     yaml_path = os.path.join(queue_dir, f"{exp_id}.yaml")
     with open(yaml_path, "w") as f:
         yaml.dump(config, f, sort_keys=False)
 
-    background_tasks.add_task(_run_experiment, yaml_path)
+    if body.allow_busy_host:
+        background_tasks.add_task(_run_experiment, yaml_path, allow_busy_host=True)
+    else:
+        background_tasks.add_task(_run_experiment, yaml_path)
 
-    return ExperimentSubmitResponse(experiment_id=exp_id, status="queued")
+    return ExperimentSubmitResponse(
+        experiment_id=exp_id,
+        status="queued",
+        detail=quiet_decision.message if quiet_decision.override_used else None,
+    )
 
 
 @router.get("/{exp_id}/status", response_model=ExperimentStatus)

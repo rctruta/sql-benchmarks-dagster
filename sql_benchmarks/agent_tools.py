@@ -123,11 +123,22 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "check_host_quietness",
+            "description": "Sample host CPU utilization, 1-min load per core, and available RAM before submitting a benchmark. Publication-grade (`tier: verified`) runs are rejected with HTTP 503 when the host is busy unless `allow_busy_host=true`.",
+            "parameters": {"type": "object", "properties": {}}
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "submit_experiment",
-            "description": "Submit a new benchmark experiment as a YAML string. Returns an experiment_id.",
+            "description": "Submit a new benchmark experiment as a YAML string. Returns an experiment_id (or HTTP 503 `host_busy` details if a `tier: verified` run is attempted on a busy host).",
             "parameters": {
                 "type": "object",
-                "properties": {"config_yaml": {"type": "string"}},
+                "properties": {
+                    "config_yaml": {"type": "string"},
+                    "allow_busy_host": {"type": "boolean"}
+                },
                 "required": ["config_yaml"]
             }
         }
@@ -294,6 +305,9 @@ def execute_tool(name: str, args: dict) -> str:
         elif name == "get_template":
             res = client.get(f"/v1/catalog/templates/{args['name']}", timeout=30)
             return json.dumps(res.json(), indent=2)
+        elif name == "check_host_quietness":
+            res = client.get("/v1/host/quietness", timeout=30)
+            return json.dumps(res.json(), indent=2)
         elif name == "submit_experiment":
             config_yaml = args.get("config_yaml", "")
             try:
@@ -328,8 +342,10 @@ def execute_tool(name: str, args: dict) -> str:
                 import logging
                 logging.getLogger(__name__).debug("Pre-submit cache lookup skipped: %s", exc)
 
-            res = client.post("/v1/experiments",
-                              json={"config_yaml": config_yaml}, timeout=30)
+            payload = {"config_yaml": config_yaml}
+            if args.get("allow_busy_host"):
+                payload["allow_busy_host"] = True
+            res = client.post("/v1/experiments", json=payload, timeout=30)
             return json.dumps(res.json(), indent=2)
         elif name == "get_experiment_status":
             res = client.get(f"/v1/experiments/{args['experiment_id']}/status", timeout=30)

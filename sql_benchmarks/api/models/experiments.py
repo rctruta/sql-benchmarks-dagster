@@ -4,6 +4,7 @@ from typing import Optional
 
 class ExperimentSubmitRequest(BaseModel):
     config_yaml: str
+    allow_busy_host: bool = False
 
 
 class ExperimentSubmitResponse(BaseModel):

@@ -287,7 +287,10 @@ def get_experiment_summary(exp_id: str, reader) -> dict:
                     f"    scaling {po[0]}→{po[-1]}: {eng_scaling['overall_ratio']}×"
                 )
 
-    return {
+    meta_json = reader.get_metadata(exp_id) if hasattr(reader, "get_metadata") else None
+    host_quietness = meta_json.get("host_quietness") if isinstance(meta_json, dict) else None
+
+    summary = {
         "experiment_id": exp_id,
         "suite": suite,
         "tier": tier,
@@ -301,6 +304,9 @@ def get_experiment_summary(exp_id: str, reader) -> dict:
         "narrative": "\n".join(lines),
         "provenance": _provenance(fragments),
     }
+    if host_quietness is not None:
+        summary["host_quietness"] = host_quietness
+    return summary
 
 
 def compare_two_experiments(baseline_id: str, candidate_id: str, reader) -> dict:

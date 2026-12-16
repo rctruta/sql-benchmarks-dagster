@@ -44,6 +44,9 @@
 {% endfor %}
 {% endif %}
 - **Environment:** {{ card.environment_summary }}
+{% if card.host_quietness_summary %}
+- **Host quietness:** {{ card.host_quietness_summary }}
+{% endif %}
 
 ## Results Summary
 

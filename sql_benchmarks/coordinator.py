@@ -97,6 +97,7 @@ def _extract_failing_engine(captured: str) -> Optional[str]:
     return _ASSET_PREFIX_TO_ENGINE.get(prefix, prefix)
 from .utils.capsule_readme import write_capsule_readme
 from .utils.hasher import generate_experiment_hash, generate_integrity_seal
+from .utils.host_quietness import evaluate_quietness_gate
 from .utils.common import copy_suite_queries
 from .utils.semantic_auditor import SemanticAuditor
 from .harness import IsolationHarness
@@ -104,15 +105,24 @@ from .harness import IsolationHarness
 class ExperimentCoordinator:
     """
     Orchestrates the Zero-Copy experiment lifecycle:
-    Validation -> Redirection -> Execution -> Monitoring -> Commitment
+    Validation -> Host Quietness Gate -> Redirection -> Execution -> Monitoring -> Commitment
     """
     
     
-    def __init__(self, target_yaml: str, headless: bool = False):
+    def __init__(
+        self,
+        target_yaml: str,
+        headless: bool = False,
+        allow_busy_host: bool = False,
+        quiet_gate: Optional[str] = None,
+    ):
         self.target_yaml = target_yaml
         self.headless = headless
+        self.allow_busy_host = bool(allow_busy_host)
+        self.quiet_gate = quiet_gate
         self.config = None
         self.exp_id = None
+        self._quietness_decision = None
         # Raw source bytes, captured at validation — the exact text that was
         # parsed and hashed. Archived verbatim into the capsule so the stored
         # config is the author's file, not a re-serialization of it.
@@ -175,6 +185,28 @@ class ExperimentCoordinator:
         except Exception as e:
             print(f"[REJECTED] Experiment contract failed validation: {e}")
             return False
+
+        # Phase 1.5: HOST QUIETNESS METROLOGY GATE
+        # Guard publication-grade (`tier: verified`) runs against background
+        # CPU contention or memory pressure BEFORE provisioning Dagster.
+        # Exploratory runs emit an advisory warning and still record the reading.
+        tier = (self.config.get("meta") or {}).get("tier")
+        decision = evaluate_quietness_gate(
+            tier,
+            allow_busy_host=self.allow_busy_host,
+            gate_mode=self.quiet_gate,
+        )
+        self._quietness_decision = decision
+        if not decision.allowed:
+            self._write_failure("host_quietness", decision.message)
+            print(f"[BLOCKED] Host quietness gate: {decision.message}")
+            for step in decision.report.remediation:
+                print(f"          -> {step}")
+            return False
+        if not decision.report.quiet:
+            print(f"[WARN] {decision.message}")
+        elif decision.policy != "off":
+            print(f"[INFO] {decision.message}")
 
         # Phase 2: PREPARE EXECUTION (Isolated)
         #
@@ -385,6 +417,8 @@ class ExperimentCoordinator:
             # Maker's mark: which tool + build produced this capsule.
             "generator": generator_id(),
         }
+        if self._quietness_decision is not None:
+            metadata["host_quietness"] = self._quietness_decision.to_metadata_dict()
         with open(os.path.join(scratch_exp_folder, f"metadata_{self.exp_id}.json"), "w") as f:
             json.dump(metadata, f, indent=4)
 
