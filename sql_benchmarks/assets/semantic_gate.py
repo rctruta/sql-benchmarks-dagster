@@ -71,6 +71,6 @@ def make_semantic_gate_asset(benchmark_asset_key):
 
 def get_semantic_gate_assets(benchmark_assets):
     """
-    Generates gate assets based on a list of benchmark assets.
+    Generates gate assets based on a list of benchmark assets (single or multi-asset).
     """
-    return [make_semantic_gate_asset(b.key) for b in benchmark_assets]
+    return [make_semantic_gate_asset(key) for b in benchmark_assets for key in b.keys]

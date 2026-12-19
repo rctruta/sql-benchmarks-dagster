@@ -10,7 +10,7 @@ from .benchmark_factory import benchmark_assets
 import glob
 import json
 
-all_benchmark_keys = [k.key for k in benchmark_assets]
+all_benchmark_keys = [key for asset_def in benchmark_assets for key in asset_def.keys]
 
 # ==========================================
 # 1. PURE LOGIC (Testable)
@@ -94,6 +94,8 @@ def parse_fragments_to_records(experiment_id):
                 row["HTTP_Bytes_Transferred"] = int(metrics["http_bytes_transferred"])
             if metrics.get("simulated_network_seconds") is not None:
                 row["Simulated_Network_Seconds"] = round(float(metrics["simulated_network_seconds"]), 6)
+            if metrics.get("interleaved") is not None:
+                row["Interleaved"] = bool(metrics["interleaved"])
             # Note: the old 'System' column (engine + disk_type label) was
             # removed as a duplicate of 'Engine'; disk_type survives as its
             # own column via the parameter merge below.
