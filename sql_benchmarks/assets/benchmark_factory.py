@@ -3,13 +3,15 @@ import datetime
 import os
 import glob
 import time
+from contextlib import nullcontext
 import jinja2
 from jinja2.sandbox import SandboxedEnvironment
 import statistics
 from dagster import asset, AssetExecutionContext, MaterializeResult, MetadataValue
 from ..partitions import partitions_def, SCENARIO_CONFIG
-from ..constants import RESULTS_DIR
+from ..constants import DATA_DIR, RESULTS_DIR
 from ..utils.common import load_context, get_tables_used_in_sql, get_target_sql_dir, infer_metadata_from_sql, get_engine_asset_prefix, get_engine_sql_dialect, get_engine_benchmark_group, get_scoped_asset_name
+from ..utils.simulated_object_store import SimulatedObjectStoreProxy
 
 CTX = load_context()
 ACTIVE_ENGINES = CTX['engines']
@@ -94,8 +96,16 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
     tags = {}
 
     # Single-Lane Limit for engines with exclusive infrastructure or full-CPU
-    # multi-threaded execution (datafusion, dfv, and lance use all cores per run).
-    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "datafusion", "dfv", "lance"):
+    # multi-threaded execution (datafusion, dfv, and lance use all cores per run),
+    # or whenever the loopback simulated object store is active for this experiment.
+    exec_cfg = FULL_CONFIG.get("execution") or {}
+    uses_object_store = bool(
+        (exec_cfg.get("engine_params") or {}).get("object_store")
+        or any(str(k).startswith("object_store.") for k in (exec_cfg.get("matrix") or {}))
+    )
+    if uses_object_store:
+        tags["dagster/concurrency_key"] = "object_store_exclusive"
+    elif engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "datafusion", "dfv", "lance"):
         # postgres_transport shares the one Postgres container (restarted for
         # cold cache), so it must run single-lane like the other exclusive engines.
         tags["dagster/concurrency_key"] = f"{engine}_exclusive"
@@ -132,24 +142,37 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
         )
         sql = tmpl_env.get_template("query.sql").render(render_ctx)
 
-        # 3. Execution (Replicated)
+        # 3. Execution (Replicated, with optional loopback simulated object store)
         # None return means the engine signalled a non-fatal failure (e.g. TypeDB
         # stack overflow on recursive queries).  We stop after the first None and
         # record the run as DNF rather than crashing the entire Dagster step.
+        object_store_cfg = params.get("engine_params", {}).get("object_store")
+        proxy_cm = (
+            SimulatedObjectStoreProxy(DATA_DIR, object_store_cfg)
+            if isinstance(object_store_cfg, dict) and object_store_cfg
+            else nullcontext(None)
+        )
+
         durations = []
         rep_metrics_list = []
         dnf = False
         has_metrics_hook = hasattr(db, "get_last_run_metrics")
-        for _ in range(REPLICATION_FACTOR):
-            duration = db.run_query(sql=sql, partition_key=pk, engine_params=engine_params)
-            if duration is None:
-                dnf = True
-                break
-            durations.append(duration)
-            if has_metrics_hook:
-                m = db.get_last_run_metrics(pk)
-                if m:
-                    rep_metrics_list.append(dict(m))
+        with proxy_cm as proxy:
+            env_cm = proxy.activate_env() if proxy is not None else nullcontext(None)
+            with env_cm:
+                for _ in range(REPLICATION_FACTOR):
+                    if proxy is not None:
+                        proxy.reset_metrics()
+                    duration = db.run_query(sql=sql, partition_key=pk, engine_params=engine_params)
+                    if duration is None:
+                        dnf = True
+                        break
+                    durations.append(duration)
+                    rep_m = dict(db.get_last_run_metrics(pk) or {}) if has_metrics_hook else {}
+                    if proxy is not None:
+                        rep_m.update(proxy.snapshot_metrics())
+                    if rep_m:
+                        rep_metrics_list.append(rep_m)
 
         if dnf:
             context.log.warning(
@@ -199,6 +222,35 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
             if init_vals:
                 extra_metrics["init_seconds_raw"] = init_vals
                 extra_metrics["init_seconds"] = float(statistics.median(init_vals))
+            req_vals = [int(m["http_requests"]) for m in rep_metrics_list if m.get("http_requests") is not None]
+            if req_vals:
+                extra_metrics["http_requests_raw"] = req_vals
+                extra_metrics["http_requests"] = int(statistics.median(req_vals))
+            for int_key in (
+                "http_head_requests",
+                "http_range_requests",
+                "http_full_get_requests",
+                "http_list_requests",
+            ):
+                vals = [int(m[int_key]) for m in rep_metrics_list if m.get(int_key) is not None]
+                if vals:
+                    extra_metrics[int_key] = int(statistics.median(vals))
+            byte_vals = [
+                int(m["http_bytes_transferred"])
+                for m in rep_metrics_list
+                if m.get("http_bytes_transferred") is not None
+            ]
+            if byte_vals:
+                extra_metrics["http_bytes_transferred_raw"] = byte_vals
+                extra_metrics["http_bytes_transferred"] = int(statistics.median(byte_vals))
+            sim_vals = [
+                float(m["simulated_network_seconds"])
+                for m in rep_metrics_list
+                if m.get("simulated_network_seconds") is not None
+            ]
+            if sim_vals:
+                extra_metrics["simulated_network_seconds_raw"] = sim_vals
+                extra_metrics["simulated_network_seconds"] = round(float(statistics.median(sim_vals)), 6)
 
         write_benchmark_fragment(
             experiment_id=experiment_id,
@@ -223,6 +275,10 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
             meta["output_bytes"] = MetadataValue.int(int(extra_metrics["output_bytes"]))
         if extra_metrics and "peak_rss_bytes" in extra_metrics:
             meta["peak_rss_mb"] = MetadataValue.float(round(int(extra_metrics["peak_rss_bytes"]) / (1024 * 1024), 2))
+        if extra_metrics and "http_requests" in extra_metrics:
+            meta["http_requests"] = MetadataValue.int(int(extra_metrics["http_requests"]))
+        if extra_metrics and "http_bytes_transferred" in extra_metrics:
+            meta["http_bytes_transferred"] = MetadataValue.int(int(extra_metrics["http_bytes_transferred"]))
         return MaterializeResult(metadata=meta)
 
     return _benchmark

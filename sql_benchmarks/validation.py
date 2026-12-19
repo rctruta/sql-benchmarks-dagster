@@ -32,6 +32,7 @@ def validate_experiment_config(config: dict, source_label: str = "config") -> No
     _check_matrix_aliases_resolvable(config, source_label)
     _check_table_rows_are_aliases(config, source_label)
     _check_memory_limits_fit_host(config, source_label)
+    _check_object_store_config(config, source_label)
     _check_query_placeholders_bind(config, source_label)
 
 
@@ -262,3 +263,40 @@ def _check_memory_limits_fit_host(config: dict, source_label: str) -> None:
                 f"below {cap / 1024**3:.0f}GB, or set 'meta.allow_high_memory: "
                 f"true' if this host can genuinely afford it."
             )
+
+
+def _check_object_store_config(config: dict, source_label: str) -> None:
+    """Validate static `execution.engine_params.object_store` and matrix `object_store.*` dims."""
+    from .utils.simulated_object_store import ObjectStoreProxyConfig
+
+    execution = config.get("execution") or {}
+    static_os = (execution.get("engine_params") or {}).get("object_store")
+    matrix = execution.get("matrix") or {}
+    definitions = config.get("definitions") or {}
+    matrix_os_dims = {
+        str(k).split(".", 1)[1]: values
+        for k, values in matrix.items()
+        if str(k).startswith("object_store.")
+    }
+    if not static_os and not matrix_os_dims:
+        return
+    base = dict(static_os or {}) if isinstance(static_os, dict) else None
+    if static_os is not None and not isinstance(static_os, dict):
+        raise ValueError(
+            f"SEMANTIC ERROR in {source_label}: execution.engine_params.object_store must be a mapping."
+        )
+    if base:
+        try:
+            ObjectStoreProxyConfig.from_dict(base)
+        except ValueError as exc:
+            raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+    for key, values in matrix_os_dims.items():
+        dim_map = definitions.get(f"object_store.{key}") or {}
+        for raw_val in values or []:
+            resolved = dim_map.get(raw_val, raw_val) if isinstance(dim_map, dict) else raw_val
+            merged = dict(base or {})
+            merged[key] = resolved
+            try:
+                ObjectStoreProxyConfig.from_dict(merged)
+            except ValueError as exc:
+                raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc

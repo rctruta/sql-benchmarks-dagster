@@ -66,6 +66,23 @@ class DuckDBVersionClient:
         db_filename = f"benchmark_{partition_key}.duckdb"
         return safe_join(self.data_folder, db_filename)
 
+    def _get_manifest_path(self, partition_key: str) -> str:
+        safe_pk = partition_key or "default"
+        return safe_join(self.data_folder, f"tables_{safe_pk}.json")
+
+    def _record_manifest(self, partition_key: str, table_name: str, filepath: str) -> None:
+        manifest_path = self._get_manifest_path(partition_key)
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as fh:
+                manifest = json.load(fh)
+            if not isinstance(manifest, dict):
+                manifest = {}
+        except FileNotFoundError:
+            manifest = {}
+        manifest[table_name] = filepath
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump(manifest, fh, indent=2, sort_keys=True)
+
     def bulk_load(
         self,
         filepath: str,
@@ -82,6 +99,11 @@ class DuckDBVersionClient:
                     os.remove(db_path)
                 except OSError as e:
                     print(f"[WARN] Could not remove existing DB file {db_path}: {e}")
+            manifest_path = self._get_manifest_path(partition_key)
+            try:
+                os.remove(manifest_path)
+            except FileNotFoundError:
+                pass
             _INITIALIZED_DB_FILES.add(db_path)
 
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
@@ -111,6 +133,7 @@ class DuckDBVersionClient:
                 f"DuckDB {self.version} bulk_load failed (code {result.returncode}): "
                 f"{result.stderr or result.stdout}"
             )
+        self._record_manifest(partition_key, target_table_name, filepath)
         lines = [line.strip() for line in result.stdout.strip().splitlines() if line.strip()]
         if lines:
             try:
@@ -157,6 +180,9 @@ class DuckDBVersionClient:
             "--db-path",
             db_path,
         ]
+        manifest_path = self._get_manifest_path(partition_key)
+        if os.getenv("SB_OBJECT_STORE_URL"):
+            cmd.extend(["--manifest-path", manifest_path])
         if engine_params:
             cmd.extend(["--engine-params", json.dumps(engine_params)])
 
@@ -191,6 +217,8 @@ class DuckDBVersionClient:
             metrics["write_seconds"] = float(bulk_meta["write_seconds"])
         if payload.get("peak_rss") is not None:
             metrics["peak_rss_bytes"] = _normalize_ru_maxrss_to_bytes(int(payload["peak_rss"]))
+        if payload.get("init_seconds") is not None:
+            metrics["init_seconds"] = float(payload["init_seconds"])
         if payload.get("version"):
             metrics["duckdb_version"] = str(payload["version"])
         _LAST_RUN_METRICS[cache_key] = metrics

@@ -86,6 +86,14 @@ def parse_fragments_to_records(experiment_id):
                 row["Init_Seconds"] = round(float(metrics["init_seconds"]), 6)
             if metrics.get("write_seconds") is not None:
                 row["Write_Seconds"] = round(float(metrics["write_seconds"]), 6)
+            if metrics.get("http_requests") is not None:
+                row["HTTP_Requests"] = int(metrics["http_requests"])
+            if metrics.get("http_range_requests") is not None:
+                row["HTTP_Range_Requests"] = int(metrics["http_range_requests"])
+            if metrics.get("http_bytes_transferred") is not None:
+                row["HTTP_Bytes_Transferred"] = int(metrics["http_bytes_transferred"])
+            if metrics.get("simulated_network_seconds") is not None:
+                row["Simulated_Network_Seconds"] = round(float(metrics["simulated_network_seconds"]), 6)
             # Note: the old 'System' column (engine + disk_type label) was
             # removed as a duplicate of 'Engine'; disk_type survives as its
             # own column via the parameter merge below.

@@ -15,6 +15,7 @@ from typing import Dict, Any
 
 _SAFE_IDENTIFIER = re.compile(r"^\w+$")
 _SAFE_SETTING_VALUE = re.compile(r"^[A-Za-z0-9._]+$")
+_LOOPBACK_URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d{1,5})$")
 
 DUCKDB_SETTING_KEYS = frozenset({
     "threads",
@@ -68,6 +69,45 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
     print(json.dumps(output))
 
 
+def _setup_http_object_store_views(con, manifest_path: str) -> float:
+    """Register remote HTTP Parquet views against the loopback simulated object store."""
+    raw_url = (os.getenv("SB_OBJECT_STORE_URL") or "").strip().rstrip("/")
+    match = _LOOPBACK_URL_RE.fullmatch(raw_url)
+    if not match or not (1 <= int(match.group(1)) <= 65535):
+        raise ValueError(
+            f"Refusing non-loopback SB_OBJECT_STORE_URL {raw_url!r}; "
+            "only http://127.0.0.1:<port> is permitted."
+        )
+    root = os.getenv("SB_OBJECT_STORE_ROOT") or ""
+    if not root:
+        raise ValueError("SB_OBJECT_STORE_ROOT is required when SB_OBJECT_STORE_URL is set")
+    root_real = os.path.realpath(root)
+
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    if not isinstance(manifest, dict) or not manifest:
+        raise ValueError(f"Empty or corrupt DuckDB table manifest: {manifest_path}")
+
+    t_init0 = time.perf_counter()
+    try:
+        con.execute("LOAD httpfs")
+    except Exception:
+        con.execute("INSTALL httpfs")
+        con.execute("LOAD httpfs")
+
+    for tbl_name, tbl_path in sorted(manifest.items()):
+        _assert_safe_identifier(str(tbl_name), "table name")
+        real = os.path.realpath(str(tbl_path))
+        if os.path.commonpath([root_real, real]) != root_real:
+            raise ValueError(
+                f"Parquet path {tbl_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}"
+            )
+        rel = os.path.relpath(real, root_real).replace(os.sep, "/")
+        http_url = f"{raw_url}/{rel}"
+        con.read_parquet(http_url).to_view(str(tbl_name), replace=True)
+    return time.perf_counter() - t_init0
+
+
 def cmd_query(args: argparse.Namespace) -> None:
     import duckdb
 
@@ -80,8 +120,15 @@ def cmd_query(args: argparse.Namespace) -> None:
     if args.engine_params:
         engine_params = json.loads(args.engine_params)
 
-    with duckdb.connect(args.db_path, read_only=False) as con:
+    use_object_store = bool((os.getenv("SB_OBJECT_STORE_URL") or "").strip())
+    db_target = ":memory:" if use_object_store else args.db_path
+    with duckdb.connect(db_target, read_only=False) as con:
         _apply_engine_params(con, engine_params)
+        init_seconds = None
+        if use_object_store:
+            if not args.manifest_path:
+                raise ValueError("--manifest-path is required when SB_OBJECT_STORE_URL is set")
+            init_seconds = _setup_http_object_store_views(con, args.manifest_path)
 
         # High-resolution CPU/wall timing
         start_time = time.perf_counter()
@@ -98,6 +145,8 @@ def cmd_query(args: argparse.Namespace) -> None:
             "version": duckdb.__version__,
             "peak_rss": peak_rss,
         }
+        if init_seconds is not None:
+            output["init_seconds"] = init_seconds
         print(json.dumps(output))
 
 
@@ -121,6 +170,11 @@ def main() -> None:
     query_parser.add_argument("--db-path", required=True, help="Path to DuckDB database file")
     query_parser.add_argument("--sql", default=None, help="SQL string to execute (or stdin)")
     query_parser.add_argument("--engine-params", default=None, help="JSON string of engine params")
+    query_parser.add_argument(
+        "--manifest-path",
+        default=None,
+        help="Optional table-to-parquet manifest JSON for simulated HTTP object-store reads",
+    )
 
     args = parser.parse_args()
 

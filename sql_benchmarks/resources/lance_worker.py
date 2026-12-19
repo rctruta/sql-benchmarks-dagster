@@ -25,6 +25,7 @@ import time
 from typing import Any, Dict, List
 
 _SAFE_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_LOOPBACK_URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d{1,5})$")
 _ALLOWED_COMPRESSIONS = frozenset({"zstd", "lz4", "none"})
 _ALLOWED_STORAGE_VERSIONS = frozenset({"stable", "legacy", "2.0", "2.1", "2.2"})
 
@@ -151,6 +152,39 @@ def _resolve_target_table(sql: str, manifest: Dict[str, str], explicit_table: st
     raise ValueError(f"Could not match any manifest table {sorted(manifest)} in SQL query.")
 
 
+def _open_lance_dataset(lance_mod: Any, ds_path: str) -> Any:
+    """Open local `.lance` dataset or S3 URI over the loopback simulated object store."""
+    raw_url = (os.getenv("SB_OBJECT_STORE_URL") or "").strip().rstrip("/")
+    if not raw_url:
+        return lance_mod.dataset(ds_path)
+    match = _LOOPBACK_URL_RE.fullmatch(raw_url)
+    if not match or not (1 <= int(match.group(1)) <= 65535):
+        raise ValueError(
+            f"Refusing non-loopback SB_OBJECT_STORE_URL {raw_url!r}; "
+            "only http://127.0.0.1:<port> is permitted."
+        )
+    root = os.getenv("SB_OBJECT_STORE_ROOT") or ""
+    if not root:
+        raise ValueError("SB_OBJECT_STORE_ROOT is required when SB_OBJECT_STORE_URL is set")
+    root_real = os.path.realpath(root)
+    ds_real = os.path.realpath(ds_path)
+    if os.path.commonpath([root_real, ds_real]) != root_real:
+        raise ValueError(f"Lance dataset {ds_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}")
+    bucket = (os.getenv("SB_OBJECT_STORE_BUCKET") or "bench").strip()
+    rel = os.path.relpath(ds_real, root_real).replace(os.sep, "/")
+    s3_uri = f"s3://{bucket}/{rel}"
+    return lance_mod.dataset(
+        s3_uri,
+        storage_options={
+            "aws_endpoint": raw_url,
+            "allow_http": "true",
+            "aws_skip_signature": "true",
+            "aws_region": "us-east-1",
+            "aws_virtual_hosted_style_request": "false",
+        },
+    )
+
+
 def cmd_query(args: argparse.Namespace) -> None:
     _ensure_no_local_shadow()
     import lance
@@ -175,7 +209,7 @@ def cmd_query(args: argparse.Namespace) -> None:
     )
 
     t_init0 = time.perf_counter()
-    ds = lance.dataset(ds_path)
+    ds = _open_lance_dataset(lance, ds_path)
     t_init1 = time.perf_counter()
     init_seconds = t_init1 - t_init0
 

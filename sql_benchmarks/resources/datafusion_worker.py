@@ -42,6 +42,7 @@ _MEMORY_UNIT_BYTES = {
     "tib": 1024**4,
 }
 _MEMORY_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\s*$", re.IGNORECASE)
+_LOOPBACK_URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d{1,5})$")
 
 _SETTING_KEYS: Dict[str, tuple[str, str]] = {
     "target_partitions": ("datafusion.execution.target_partitions", "int"),
@@ -139,6 +140,32 @@ def _apply_config(params: Dict[str, Any]) -> tuple[Any, Any]:
     return cfg, runtime
 
 
+def _resolve_proxy_context() -> tuple[str, str, str] | None:
+    """Return validated (base_url, root_real, bucket) when simulated object store is active."""
+    raw_url = (os.getenv("SB_OBJECT_STORE_URL") or "").strip().rstrip("/")
+    if not raw_url:
+        return None
+    match = _LOOPBACK_URL_RE.fullmatch(raw_url)
+    if not match or not (1 <= int(match.group(1)) <= 65535):
+        raise ValueError(
+            f"Refusing non-loopback SB_OBJECT_STORE_URL {raw_url!r}; "
+            "only http://127.0.0.1:<port> is permitted."
+        )
+    root = os.getenv("SB_OBJECT_STORE_ROOT") or ""
+    if not root:
+        raise ValueError("SB_OBJECT_STORE_ROOT is required when SB_OBJECT_STORE_URL is set")
+    bucket = (os.getenv("SB_OBJECT_STORE_BUCKET") or "bench").strip()
+    return raw_url, os.path.realpath(root), bucket
+
+
+def _local_path_to_s3_uri(local_path: str, root_real: str, bucket: str) -> str:
+    real = os.path.realpath(local_path)
+    if os.path.commonpath([root_real, real]) != root_real:
+        raise ValueError(f"Parquet path {local_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}")
+    rel = os.path.relpath(real, root_real).replace(os.sep, "/")
+    return f"s3://{bucket}/{rel}"
+
+
 def cmd_query(args: argparse.Namespace) -> None:
     _ensure_no_local_shadow()
     import datafusion
@@ -164,10 +191,33 @@ def cmd_query(args: argparse.Namespace) -> None:
     cfg, runtime = _apply_config(params)
     ctx = datafusion.SessionContext(cfg, runtime)
 
+    proxy_ctx = _resolve_proxy_context()
+    s3_store = None
+    if proxy_ctx is not None:
+        from datafusion.object_store import AmazonS3
+
+        base_url, root_real, bucket = proxy_ctx
+        ephemeral_token = os.getenv("SB_OBJECT_STORE_TOKEN")
+        if not ephemeral_token:
+            raise ValueError("SB_OBJECT_STORE_TOKEN is required when SB_OBJECT_STORE_URL is set")
+        s3_store = AmazonS3(
+            bucket_name=bucket,
+            region="us-east-1",
+            access_key_id=ephemeral_token,
+            secret_access_key=ephemeral_token,
+            endpoint=base_url,
+            allow_http=True,
+        )
+
     t_init0 = time.perf_counter()
     for tbl_name, tbl_path in sorted(manifest.items()):
         _assert_safe_ident(tbl_name, "table name")
-        ctx.register_parquet(tbl_name, tbl_path)
+        if proxy_ctx is not None:
+            _base_url, root_real, bucket = proxy_ctx
+            s3_uri = _local_path_to_s3_uri(tbl_path, root_real, bucket)
+            ctx.register_parquet(tbl_name, s3_uri, object_store=s3_store)
+        else:
+            ctx.register_parquet(tbl_name, tbl_path)
     t_init1 = time.perf_counter()
     init_seconds = t_init1 - t_init0
 
