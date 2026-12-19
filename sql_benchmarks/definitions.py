@@ -20,6 +20,7 @@ semantic_gate_assets = get_semantic_gate_assets(benchmark_assets)
 # 3. RESOURCES & INFRA
 from .resources.postgres import PostgresEngine
 from .resources.duckdb import DuckDBEngine
+from .resources.datafusion_engine import DataFusionEngine
 from .resources.dfv import DfvEngine
 from .resources.lance_engine import LanceEngine
 from .resources.actian import ActianEngine
@@ -110,6 +111,12 @@ defs = Definitions(
             data_folder=os.path.join(DATA_DIR, "duckdb_2_0"),
             version="2.0.0",
             engine_name="duckdb_2_0",
+        ),
+        # Vanilla Apache DataFusion: isolated uv worker (datafusion==56.0.0) by
+        # default, or local datafusion-cli binary when SB_DATAFUSION_BIN is set.
+        "datafusion": DataFusionEngine(
+            data_folder=os.path.join(DATA_DIR, "datafusion"),
+            datafusion_binary=os.getenv("SB_DATAFUSION_BIN"),
         ),
         # DataFusion Variant CLI (dfv): fresh subprocess per query/write run,
         # zero-copy Parquet manifest, honest process-cold/OS-warm contract.

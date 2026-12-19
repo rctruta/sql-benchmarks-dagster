@@ -1,0 +1,221 @@
+"""Standalone isolated worker process for vanilla Apache DataFusion via uv.
+
+Zero project dependencies required in the main environment; executed via:
+    uv run --quiet --no-project --with datafusion==<VER> \
+        python sql_benchmarks/resources/datafusion_worker.py query \
+        --manifest-path <path> [--engine-params <json>]
+
+Timing contract (exact parity with lance_worker.py and duckdb_worker.py):
+  - `duration_seconds` measures strictly in-process query execution
+    (`ctx.sql(sql).collect()`), excluding `uv run`, Python imports, and
+    `ctx.register_parquet(...)` catalog registration.
+  - `init_seconds` records Parquet registration time separately so cold-process
+    metadata/footer decode cost is visible without inflating query latency.
+  - `peak_rss_bytes` records the OS kernel high-water mark (`ru_maxrss`,
+    normalized to bytes across macOS and Linux) for this single-run process.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import resource
+import sys
+import time
+from typing import Any, Dict
+
+_SAFE_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_COMPRESSION_RE = re.compile(
+    r"^(uncompressed|snappy|gzip(\(\d+\))?|brotli(\(\d+\))?|lz4|lz4_raw|zstd(\(\d+\))?)$",
+    re.IGNORECASE,
+)
+_MEMORY_UNIT_BYTES = {
+    "b": 1,
+    "kb": 1024,
+    "kib": 1024,
+    "mb": 1024**2,
+    "mib": 1024**2,
+    "gb": 1024**3,
+    "gib": 1024**3,
+    "tb": 1024**4,
+    "tib": 1024**4,
+}
+_MEMORY_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\s*$", re.IGNORECASE)
+
+_SETTING_KEYS: Dict[str, tuple[str, str]] = {
+    "target_partitions": ("datafusion.execution.target_partitions", "int"),
+    "batch_size": ("datafusion.execution.batch_size", "int"),
+    "compression": ("datafusion.execution.parquet.compression", "compression"),
+    "max_row_group_size": ("datafusion.execution.parquet.max_row_group_size", "int"),
+    "allow_single_file_parallelism": (
+        "datafusion.execution.parquet.allow_single_file_parallelism",
+        "bool",
+    ),
+    "pushdown_filters": ("datafusion.execution.parquet.pushdown_filters", "bool"),
+    "enable_page_index": ("datafusion.execution.parquet.enable_page_index", "bool"),
+    "parquet_pruning": ("datafusion.execution.parquet.pruning", "bool"),
+}
+_ALLOWED_MEMORY_POOLS = frozenset({"fair", "greedy"})
+
+
+def _ensure_no_local_shadow() -> None:
+    """Remove this script's directory from sys.path so sibling files never shadow third-party packages."""
+    here = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+    sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.getcwd()) != here]
+
+
+def _peak_rss_bytes() -> int:
+    """Return process peak RSS normalized to bytes (macOS reports bytes, Linux reports KiB)."""
+    raw = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    return raw if sys.platform == "darwin" else raw * 1024
+
+
+def _assert_safe_ident(val: str, label: str) -> str:
+    if not _SAFE_IDENT_RE.match(val):
+        raise ValueError(f"Unsafe {label}: {val!r}")
+    return val
+
+
+def _parse_memory_bytes(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"memory_limit expects a size string or positive integer bytes, got {value!r}")
+    if isinstance(value, int):
+        if value <= 0:
+            raise ValueError(f"memory_limit must be positive, got {value!r}")
+        return value
+    if not isinstance(value, str):
+        raise ValueError(f"memory_limit expects a size string or positive integer bytes, got {value!r}")
+    match = _MEMORY_RE.fullmatch(value)
+    if not match:
+        raise ValueError(f"Invalid memory_limit value: {value!r}")
+    amount = float(match.group(1))
+    unit = match.group(2).lower()
+    total = int(amount * _MEMORY_UNIT_BYTES[unit])
+    if total <= 0:
+        raise ValueError(f"memory_limit must be positive, got {value!r}")
+    return total
+
+
+def _apply_config(params: Dict[str, Any]) -> tuple[Any, Any]:
+    """Construct validated (SessionConfig, RuntimeEnvBuilder) for DataFusion."""
+    from datafusion import RuntimeEnvBuilder, SessionConfig
+
+    cfg = SessionConfig()
+    runtime = RuntimeEnvBuilder().with_disk_manager_os()
+
+    mem_limit = params.get("memory_limit")
+    mem_pool = str(params.get("memory_pool", "fair")).strip().lower()
+    if mem_pool not in _ALLOWED_MEMORY_POOLS:
+        raise ValueError(f"Invalid memory_pool {mem_pool!r}; expected one of {sorted(_ALLOWED_MEMORY_POOLS)}")
+
+    if mem_limit is not None:
+        mem_bytes = _parse_memory_bytes(mem_limit)
+        if mem_pool == "fair":
+            runtime = runtime.with_fair_spill_pool(mem_bytes)
+        else:
+            runtime = runtime.with_greedy_memory_pool(mem_bytes)
+
+    for key in sorted(params.keys()):
+        if key in ("memory_limit", "memory_pool"):
+            continue
+        if key not in _SETTING_KEYS:
+            raise ValueError(f"Unknown datafusion engine_param {key!r}")
+        df_key, kind = _SETTING_KEYS[key]
+        val = params[key]
+        if kind == "int":
+            if isinstance(val, bool) or not isinstance(val, int) or val <= 0:
+                raise ValueError(f"datafusion setting {key!r} expects a positive integer, got {val!r}")
+            cfg = cfg.set(df_key, str(val))
+        elif kind == "bool":
+            if not isinstance(val, bool):
+                raise ValueError(f"datafusion setting {key!r} expects a boolean, got {val!r}")
+            cfg = cfg.set(df_key, "true" if val else "false")
+        elif kind == "compression":
+            if not isinstance(val, str) or not _COMPRESSION_RE.match(val.strip()):
+                raise ValueError(f"datafusion setting 'compression' has invalid codec {val!r}")
+            cfg = cfg.set(df_key, val.strip().lower())
+
+    return cfg, runtime
+
+
+def cmd_query(args: argparse.Namespace) -> None:
+    _ensure_no_local_shadow()
+    import datafusion
+
+    sql = args.sql if args.sql else sys.stdin.read()
+    sql = (sql or "").strip()
+    if not sql:
+        raise ValueError("DataFusion worker received empty SQL.")
+
+    with open(args.manifest_path, "r", encoding="utf-8") as fh:
+        manifest_raw = json.load(fh)
+    if not isinstance(manifest_raw, dict) or not manifest_raw:
+        raise ValueError(f"Empty or corrupt DataFusion table manifest: {args.manifest_path}")
+    manifest: Dict[str, str] = {str(k): str(v) for k, v in manifest_raw.items()}
+
+    params: Dict[str, Any] = {}
+    if args.engine_params:
+        parsed = json.loads(args.engine_params)
+        if not isinstance(parsed, dict):
+            raise ValueError("--engine-params must decode to a JSON object")
+        params = parsed
+
+    cfg, runtime = _apply_config(params)
+    ctx = datafusion.SessionContext(cfg, runtime)
+
+    t_init0 = time.perf_counter()
+    for tbl_name, tbl_path in sorted(manifest.items()):
+        _assert_safe_ident(tbl_name, "table name")
+        ctx.register_parquet(tbl_name, tbl_path)
+    t_init1 = time.perf_counter()
+    init_seconds = t_init1 - t_init0
+
+    clean_sql = sql.rstrip().rstrip(";").strip()
+    if not clean_sql:
+        raise ValueError("DataFusion worker received empty SQL after stripping semicolons.")
+
+    t0 = time.perf_counter()
+    batches = ctx.sql(clean_sql).collect()
+    t1 = time.perf_counter()
+
+    row_count = sum(int(batch.num_rows) for batch in batches)
+    num_columns = int(batches[0].num_columns) if batches else 0
+
+    output = {
+        "status": "ok",
+        "action": "query",
+        "duration_seconds": t1 - t0,
+        "init_seconds": init_seconds,
+        "row_count": row_count,
+        "num_columns": num_columns,
+        "peak_rss_bytes": _peak_rss_bytes(),
+        "version": getattr(datafusion, "__version__", "unknown"),
+    }
+    print(json.dumps(output))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Isolated Apache DataFusion benchmark worker")
+    sub = parser.add_subparsers(dest="subcommand", required=True)
+
+    p_q = sub.add_parser("query")
+    p_q.add_argument("--manifest-path", required=True)
+    p_q.add_argument("--sql", default=None)
+    p_q.add_argument("--engine-params", default=None)
+
+    args = parser.parse_args()
+    try:
+        cmd_query(args)
+    except Exception as exc:
+        err = {
+            "status": "error",
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        }
+        print(json.dumps(err), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
