@@ -7,10 +7,24 @@ from contextlib import nullcontext
 import jinja2
 from jinja2.sandbox import SandboxedEnvironment
 import statistics
-from dagster import asset, AssetExecutionContext, MaterializeResult, MetadataValue
+from dagster import (
+    AssetExecutionContext,
+    AssetKey,
+    AssetOut,
+    MaterializeResult,
+    MetadataValue,
+    Output,
+    asset,
+    multi_asset,
+)
 from ..partitions import partitions_def, SCENARIO_CONFIG
 from ..constants import DATA_DIR, RESULTS_DIR
 from ..utils.common import load_context, get_tables_used_in_sql, get_target_sql_dir, infer_metadata_from_sql, get_engine_asset_prefix, get_engine_sql_dialect, get_engine_benchmark_group, get_scoped_asset_name
+from ..utils.interleaving import (
+    build_round_schedule,
+    compute_paired_stats,
+    validate_interleave_config,
+)
 from ..utils.simulated_object_store import SimulatedObjectStoreProxy
 
 CTX = load_context()
@@ -87,6 +101,116 @@ def write_benchmark_fragment(
         json.dump(payload, f, default=str, indent=2)
         
     return fragment_path
+
+def _render_query_sql(raw_template, used_tables, pk, dims):
+    render_ctx = {c: c for c in ALL_COLUMNS}
+    render_ctx.update({f"{t}_table": f"{t}_{pk}" for t in used_tables})
+    render_ctx.update(dims)
+    tmpl_env = SandboxedEnvironment(
+        loader=jinja2.DictLoader({"query.sql": raw_template}),
+        autoescape=jinja2.select_autoescape(["html", "xml"]),
+    )
+    return tmpl_env.get_template("query.sql").render(render_ctx)
+
+
+def _aggregate_rep_metrics(rep_metrics_list):
+    if not rep_metrics_list:
+        return None
+    extra_metrics = dict(rep_metrics_list[-1])
+    rss_vals = [int(m["peak_rss_bytes"]) for m in rep_metrics_list if m.get("peak_rss_bytes") is not None]
+    if rss_vals:
+        extra_metrics["peak_rss_raw"] = rss_vals
+        extra_metrics["peak_rss_bytes"] = int(statistics.median(rss_vals))
+    init_vals = [float(m["init_seconds"]) for m in rep_metrics_list if m.get("init_seconds") is not None]
+    if init_vals:
+        extra_metrics["init_seconds_raw"] = init_vals
+        extra_metrics["init_seconds"] = float(statistics.median(init_vals))
+    req_vals = [int(m["http_requests"]) for m in rep_metrics_list if m.get("http_requests") is not None]
+    if req_vals:
+        extra_metrics["http_requests_raw"] = req_vals
+        extra_metrics["http_requests"] = int(statistics.median(req_vals))
+    for int_key in (
+        "http_head_requests",
+        "http_range_requests",
+        "http_full_get_requests",
+        "http_list_requests",
+    ):
+        vals = [int(m[int_key]) for m in rep_metrics_list if m.get(int_key) is not None]
+        if vals:
+            extra_metrics[int_key] = int(statistics.median(vals))
+    byte_vals = [
+        int(m["http_bytes_transferred"])
+        for m in rep_metrics_list
+        if m.get("http_bytes_transferred") is not None
+    ]
+    if byte_vals:
+        extra_metrics["http_bytes_transferred_raw"] = byte_vals
+        extra_metrics["http_bytes_transferred"] = int(statistics.median(byte_vals))
+    sim_vals = [
+        float(m["simulated_network_seconds"])
+        for m in rep_metrics_list
+        if m.get("simulated_network_seconds") is not None
+    ]
+    if sim_vals:
+        extra_metrics["simulated_network_seconds_raw"] = sim_vals
+        extra_metrics["simulated_network_seconds"] = round(float(statistics.median(sim_vals)), 6)
+    return extra_metrics
+
+
+def _write_dnf_fragment(experiment_id, run_id, engine, asset_scoped_name, pk, params, extra_metrics=None):
+    fragment_path = os.path.join(
+        RESULTS_DIR,
+        experiment_id,
+        "fragments",
+        f"{asset_scoped_name}__{pk}.json",
+    )
+    os.makedirs(os.path.dirname(fragment_path), exist_ok=True)
+    metrics = {
+        "duration_seconds": None,
+        "durations_raw": [],
+        "replication_factor": 0,
+        "dnf": True,
+    }
+    if extra_metrics:
+        metrics.update(extra_metrics)
+    payload = {
+        "meta": {
+            "timestamp": datetime.datetime.now().isoformat(),
+            "experiment_id": experiment_id,
+            "dagster_run_id": run_id,
+            "engine": engine,
+            "asset": asset_scoped_name,
+            "partition": pk,
+        },
+        "metrics": metrics,
+        "parameters": params,
+    }
+    with open(fragment_path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, default=str, indent=2)
+    return fragment_path
+
+
+def _build_asset_metadata(experiment_id, engine, sql, durations, static_meta, dims, extra_metrics):
+    meta = {
+        "duration": MetadataValue.float(statistics.mean(durations)),
+        "sql": MetadataValue.md(f"```sql\n{sql}\n```"),
+        "experiment_id": experiment_id,
+        "config_engine": engine,
+        **{k: _smart_cast(v) for k, v in static_meta.items()},
+        **{f"dim_{k}": _smart_cast(v) for k, v in dims.items()},
+    }
+    if extra_metrics and "output_bytes" in extra_metrics:
+        meta["output_bytes"] = MetadataValue.int(int(extra_metrics["output_bytes"]))
+    if extra_metrics and "peak_rss_bytes" in extra_metrics:
+        meta["peak_rss_mb"] = MetadataValue.float(round(int(extra_metrics["peak_rss_bytes"]) / (1024 * 1024), 2))
+    if extra_metrics and "http_requests" in extra_metrics:
+        meta["http_requests"] = MetadataValue.int(int(extra_metrics["http_requests"]))
+    if extra_metrics and "http_bytes_transferred" in extra_metrics:
+        meta["http_bytes_transferred"] = MetadataValue.int(int(extra_metrics["http_bytes_transferred"]))
+    if extra_metrics and extra_metrics.get("interleaved"):
+        meta["interleaved"] = MetadataValue.bool(True)
+    return meta
+
 
 def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, extra_context=None):
     prefix = get_engine_asset_prefix(engine)
@@ -180,29 +304,15 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
                 f"recording as DNF (did-not-finish). "
                 f"Likely cause: server crash / stack overflow / OOM during query evaluation."
             )
-            # Write a sentinel fragment directly (bypass write_benchmark_fragment
-            # which requires at least one duration measurement)
             experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
-            fragment_path = os.path.join(
-                RESULTS_DIR, experiment_id, "fragments",
-                f"{asset_scoped_name}__{pk}.json"
+            _write_dnf_fragment(
+                experiment_id=experiment_id,
+                run_id=context.run.run_id,
+                engine=engine,
+                asset_scoped_name=asset_scoped_name,
+                pk=pk,
+                params=params,
             )
-            os.makedirs(os.path.dirname(fragment_path), exist_ok=True)
-            import json as _json, datetime as _dt
-            _json.dump({
-                "meta": {
-                    "timestamp": _dt.datetime.now().isoformat(),
-                    "experiment_id": experiment_id,
-                    "dagster_run_id": context.run.run_id,
-                    "engine": engine,
-                    "asset": asset_scoped_name,
-                    "partition": pk,
-                },
-                "metrics": {"duration_seconds": None, "durations_raw": [], "replication_factor": 0, "dnf": True},
-                # dnf lives in metrics; duplicating it into parameters leaked a
-                # redundant lowercase 'dnf' column into the flattened CSV.
-                "parameters": params,
-            }, open(fragment_path, "w"), default=str, indent=2)
             return MaterializeResult(metadata={
                 "dnf": MetadataValue.bool(True),
                 "engine": MetadataValue.text(engine),
@@ -211,46 +321,7 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
 
         # 4. Write Fragment (The Isolated Call)
         experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
-        extra_metrics = None
-        if rep_metrics_list:
-            extra_metrics = dict(rep_metrics_list[-1])
-            rss_vals = [int(m["peak_rss_bytes"]) for m in rep_metrics_list if m.get("peak_rss_bytes") is not None]
-            if rss_vals:
-                extra_metrics["peak_rss_raw"] = rss_vals
-                extra_metrics["peak_rss_bytes"] = int(statistics.median(rss_vals))
-            init_vals = [float(m["init_seconds"]) for m in rep_metrics_list if m.get("init_seconds") is not None]
-            if init_vals:
-                extra_metrics["init_seconds_raw"] = init_vals
-                extra_metrics["init_seconds"] = float(statistics.median(init_vals))
-            req_vals = [int(m["http_requests"]) for m in rep_metrics_list if m.get("http_requests") is not None]
-            if req_vals:
-                extra_metrics["http_requests_raw"] = req_vals
-                extra_metrics["http_requests"] = int(statistics.median(req_vals))
-            for int_key in (
-                "http_head_requests",
-                "http_range_requests",
-                "http_full_get_requests",
-                "http_list_requests",
-            ):
-                vals = [int(m[int_key]) for m in rep_metrics_list if m.get(int_key) is not None]
-                if vals:
-                    extra_metrics[int_key] = int(statistics.median(vals))
-            byte_vals = [
-                int(m["http_bytes_transferred"])
-                for m in rep_metrics_list
-                if m.get("http_bytes_transferred") is not None
-            ]
-            if byte_vals:
-                extra_metrics["http_bytes_transferred_raw"] = byte_vals
-                extra_metrics["http_bytes_transferred"] = int(statistics.median(byte_vals))
-            sim_vals = [
-                float(m["simulated_network_seconds"])
-                for m in rep_metrics_list
-                if m.get("simulated_network_seconds") is not None
-            ]
-            if sim_vals:
-                extra_metrics["simulated_network_seconds_raw"] = sim_vals
-                extra_metrics["simulated_network_seconds"] = round(float(statistics.median(sim_vals)), 6)
+        extra_metrics = _aggregate_rep_metrics(rep_metrics_list)
 
         write_benchmark_fragment(
             experiment_id=experiment_id,
@@ -263,25 +334,181 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
             extra_metrics=extra_metrics,
         )
 
-        meta = {
-            "duration": MetadataValue.float(statistics.mean(durations)),
-            "sql": MetadataValue.md(f"```sql\n{sql}\n```"),
-            "experiment_id": experiment_id,
-            "config_engine": engine,
-            **{k: _smart_cast(v) for k, v in static_meta.items()},
-            **{f"dim_{k}": _smart_cast(v) for k, v in dims.items()},
-        }
-        if extra_metrics and "output_bytes" in extra_metrics:
-            meta["output_bytes"] = MetadataValue.int(int(extra_metrics["output_bytes"]))
-        if extra_metrics and "peak_rss_bytes" in extra_metrics:
-            meta["peak_rss_mb"] = MetadataValue.float(round(int(extra_metrics["peak_rss_bytes"]) / (1024 * 1024), 2))
-        if extra_metrics and "http_requests" in extra_metrics:
-            meta["http_requests"] = MetadataValue.int(int(extra_metrics["http_requests"]))
-        if extra_metrics and "http_bytes_transferred" in extra_metrics:
-            meta["http_bytes_transferred"] = MetadataValue.int(int(extra_metrics["http_bytes_transferred"]))
+        meta = _build_asset_metadata(
+            experiment_id=experiment_id,
+            engine=engine,
+            sql=sql,
+            durations=durations,
+            static_meta=static_meta,
+            dims=dims,
+            extra_metrics=extra_metrics,
+        )
         return MaterializeResult(metadata=meta)
 
     return _benchmark
+
+
+def make_interleaved_benchmark_asset(query_name, engine_specs, strategy="abba", seed=42):
+    """Create a Dagster `@multi_asset` executing engines in counterbalanced rounds."""
+    ordered_specs = sorted(engine_specs, key=lambda s: s["engine"])
+    engine_names = [s["engine"] for s in ordered_specs]
+
+    outs = {}
+    deps = set()
+    scoped_names = {}
+    for spec in ordered_specs:
+        eng = spec["engine"]
+        prefix = get_engine_asset_prefix(eng)
+        scoped = get_scoped_asset_name(f"{prefix}benchmark_{query_name}", EXP_ID)
+        scoped_names[eng] = scoped
+        outs[eng] = AssetOut(
+            key=AssetKey(scoped),
+            group_name=get_engine_benchmark_group(eng),
+        )
+        for tbl in spec["used_tables"]:
+            deps.add(get_scoped_asset_name(f"{prefix}{tbl}_table", EXP_ID))
+
+    op_name = get_scoped_asset_name(f"interleaved_benchmark_{query_name}", EXP_ID)
+    tags = {
+        "experiment_scope": "partitioned",
+        "dagster/concurrency_key": "interleaved_exclusive",
+    }
+
+    @multi_asset(
+        name=op_name,
+        outs=outs,
+        deps=sorted(deps),
+        partitions_def=partitions_def,
+        required_resource_keys=set(engine_names),
+        op_tags=tags,
+    )
+    def _interleaved_benchmark(context: AssetExecutionContext):
+        pk = context.partition_key
+        params = SCENARIO_CONFIG.get(pk, {})
+        dims = {k: v for k, v in params.items() if k != "engine_params"}
+        all_engine_params = params.get("engine_params", {})
+        object_store_cfg = all_engine_params.get("object_store")
+        proxy_cm = (
+            SimulatedObjectStoreProxy(DATA_DIR, object_store_cfg)
+            if isinstance(object_store_cfg, dict) and object_store_cfg
+            else nullcontext(None)
+        )
+
+        rendered_sql = {
+            spec["engine"]: _render_query_sql(spec["raw_template"], spec["used_tables"], pk, dims)
+            for spec in ordered_specs
+        }
+        static_meta_by_eng = {spec["engine"]: spec["static_meta"] for spec in ordered_specs}
+        schedule = build_round_schedule(
+            engine_names,
+            REPLICATION_FACTOR,
+            strategy=strategy,
+            seed=seed,
+        )
+
+        durations_by_eng = {eng: [] for eng in engine_names}
+        round_positions_by_eng = {eng: [] for eng in engine_names}
+        rep_metrics_by_eng = {eng: [] for eng in engine_names}
+        dnf_engines = set()
+
+        with proxy_cm as proxy:
+            env_cm = proxy.activate_env() if proxy is not None else nullcontext(None)
+            with env_cm:
+                for round_order in schedule:
+                    for pos_idx, eng in enumerate(round_order):
+                        if eng in dnf_engines:
+                            continue
+                        db = getattr(context.resources, eng)
+                        if proxy is not None:
+                            proxy.reset_metrics()
+                        duration = db.run_query(
+                            sql=rendered_sql[eng],
+                            partition_key=pk,
+                            engine_params=all_engine_params.get(eng, {}),
+                        )
+                        if duration is None:
+                            dnf_engines.add(eng)
+                            continue
+                        durations_by_eng[eng].append(duration)
+                        round_positions_by_eng[eng].append(pos_idx)
+                        rep_m = (
+                            dict(db.get_last_run_metrics(pk) or {})
+                            if hasattr(db, "get_last_run_metrics")
+                            else {}
+                        )
+                        if proxy is not None:
+                            rep_m.update(proxy.snapshot_metrics())
+                        if rep_m:
+                            rep_metrics_by_eng[eng].append(rep_m)
+
+        experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
+        completed_durations = {
+            eng: durs for eng, durs in durations_by_eng.items() if eng not in dnf_engines and durs
+        }
+        paired_all = compute_paired_stats(completed_durations)
+
+        for eng in engine_names:
+            if eng in dnf_engines or not durations_by_eng[eng]:
+                context.log.warning(
+                    f"Interleaved engine '{eng}' returned None for partition '{pk}' — recording as DNF."
+                )
+                _write_dnf_fragment(
+                    experiment_id=experiment_id,
+                    run_id=context.run.run_id,
+                    engine=eng,
+                    asset_scoped_name=scoped_names[eng],
+                    pk=pk,
+                    params=params,
+                    extra_metrics={
+                        "interleaved": True,
+                        "interleave_strategy": strategy,
+                        "execution_schedule": schedule,
+                    },
+                )
+                yield Output(
+                    None,
+                    output_name=eng,
+                    metadata={
+                        "dnf": MetadataValue.bool(True),
+                        "engine": MetadataValue.text(eng),
+                        "partition": MetadataValue.text(pk),
+                        "interleaved": MetadataValue.bool(True),
+                    },
+                )
+                continue
+
+            extra_metrics = _aggregate_rep_metrics(rep_metrics_by_eng[eng]) or {}
+            extra_metrics["interleaved"] = True
+            extra_metrics["interleave_strategy"] = strategy
+            extra_metrics["round_positions"] = round_positions_by_eng[eng]
+            extra_metrics["execution_schedule"] = schedule
+            if paired_all.get(eng):
+                extra_metrics["paired_vs"] = paired_all[eng]
+
+            write_benchmark_fragment(
+                experiment_id=experiment_id,
+                run_id=context.run.run_id,
+                engine=eng,
+                asset_name=scoped_names[eng],
+                pk=pk,
+                durations=durations_by_eng[eng],
+                params=dims,
+                extra_metrics=extra_metrics,
+            )
+
+            meta = _build_asset_metadata(
+                experiment_id=experiment_id,
+                engine=eng,
+                sql=rendered_sql[eng],
+                durations=durations_by_eng[eng],
+                static_meta=static_meta_by_eng[eng],
+                dims=dims,
+                extra_metrics=extra_metrics,
+            )
+            yield Output(None, output_name=eng, metadata=meta)
+
+    return _interleaved_benchmark
+
 
 def get_benchmark_assets():
     assets = []
@@ -296,8 +523,10 @@ def get_benchmark_assets():
     FULL_CONFIG = CTX.get('full_config', {})
     dataset_cfg = CTX.get('dataset_config', {})
     VALID_TABLES = CTX.get('tables', set())
+    interleaved, strategy, seed = validate_interleave_config(FULL_CONFIG.get("execution"))
     
     target_dir = get_target_sql_dir(FULL_CONFIG)
+    grouped_specs = {}
 
     for engine in ACTIVE_ENGINES:
         path = os.path.join(target_dir, get_engine_sql_dialect(engine))
@@ -306,7 +535,7 @@ def get_benchmark_assets():
         # Query text is query text: SQL dialects use .sql, Malloy uses .malloy.
         query_files = glob.glob(os.path.join(path, "*.sql")) + \
             glob.glob(os.path.join(path, "*.malloy"))
-        for f in query_files:
+        for f in sorted(query_files):
             if os.path.getsize(f) == 0:
                 print(f"[WARN] Skipping empty benchmark file: {f}")
                 continue
@@ -323,13 +552,47 @@ def get_benchmark_assets():
                      for c in t_def.get('columns', []):
                          col_ctx[c['name']] = c['name']
 
-            asset_wrapper = make_benchmark_asset(base, engine, tables, raw, static_meta, extra_context=col_ctx)
-            
+            if interleaved:
+                grouped_specs.setdefault(base, []).append(
+                    {
+                        "engine": engine,
+                        "used_tables": tables,
+                        "raw_template": raw,
+                        "static_meta": static_meta,
+                        "extra_context": col_ctx,
+                    }
+                )
+            else:
+                asset_wrapper = make_benchmark_asset(base, engine, tables, raw, static_meta, extra_context=col_ctx)
+                try:
+                    asset_obj = asset_wrapper.to_asset_def()
+                except AttributeError:
+                    asset_obj = asset_wrapper
+                assets.append(asset_obj)
+
+    if interleaved:
+        for query_name, specs in sorted(grouped_specs.items()):
+            if len(specs) >= 2:
+                asset_wrapper = make_interleaved_benchmark_asset(
+                    query_name=query_name,
+                    engine_specs=specs,
+                    strategy=strategy,
+                    seed=seed,
+                )
+            else:
+                spec = specs[0]
+                asset_wrapper = make_benchmark_asset(
+                    query_name,
+                    spec["engine"],
+                    spec["used_tables"],
+                    spec["raw_template"],
+                    spec["static_meta"],
+                    extra_context=spec["extra_context"],
+                )
             try:
                 asset_obj = asset_wrapper.to_asset_def()
             except AttributeError:
                 asset_obj = asset_wrapper
-                
             assets.append(asset_obj)
             
     return assets

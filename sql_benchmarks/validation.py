@@ -33,6 +33,7 @@ def validate_experiment_config(config: dict, source_label: str = "config") -> No
     _check_table_rows_are_aliases(config, source_label)
     _check_memory_limits_fit_host(config, source_label)
     _check_object_store_config(config, source_label)
+    _check_interleave_config(config, source_label)
     _check_query_placeholders_bind(config, source_label)
 
 
@@ -300,3 +301,13 @@ def _check_object_store_config(config: dict, source_label: str) -> None:
                 ObjectStoreProxyConfig.from_dict(merged)
             except ValueError as exc:
                 raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+
+
+def _check_interleave_config(config: dict, source_label: str) -> None:
+    """Validate optional `execution.interleaved`, `interleave_strategy`, and `interleave_seed`."""
+    from .utils.interleaving import validate_interleave_config
+
+    try:
+        validate_interleave_config(config.get("execution"))
+    except ValueError as exc:
+        raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
