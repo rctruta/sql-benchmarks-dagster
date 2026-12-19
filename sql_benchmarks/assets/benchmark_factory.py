@@ -94,8 +94,8 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
     tags = {}
 
     # Single-Lane Limit for engines with exclusive infrastructure or full-CPU
-    # multi-threaded execution (dfv and lance use all cores per run).
-    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "dfv", "lance"):
+    # multi-threaded execution (datafusion, dfv, and lance use all cores per run).
+    if engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "datafusion", "dfv", "lance"):
         # postgres_transport shares the one Postgres container (restarted for
         # cold cache), so it must run single-lane like the other exclusive engines.
         tags["dagster/concurrency_key"] = f"{engine}_exclusive"

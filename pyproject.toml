@@ -99,6 +99,11 @@ quack-adbc = [
 lance = [
     "pylance==15.0.0",
 ]
+# Isolated DataFusion worker dependency (invoked via `uv run --no-project --with=datafusion==56.0.0`).
+# Kept in an optional extra so the core sqlbenchdag wheel stays lightweight.
+datafusion = [
+    "datafusion==56.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/rctruta/sql-benchmarks-dagster"
