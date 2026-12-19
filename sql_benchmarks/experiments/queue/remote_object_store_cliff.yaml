@@ -1,0 +1,46 @@
+meta:
+  name: "Remote Object-Store Cliff: DataFusion vs DuckDB vs Lance (ABBA Interleaved)"
+  tier: "verified"
+  description: >-
+    Cross-engine remote object-store boundary experiment combining Apache
+    DataFusion, DuckDB 2.0 (httpfs), and Lance v2.2 (S3) over a single
+    loopback HTTP/1.1 + S3 Range-Read proxy under counterbalanced ABBA
+    interleaved execution. Sweeps cloud latency/bandwidth profiles
+    (local_zero -> s3 -> gcs -> wan_edge) x Parquet schema width
+    (32 -> 256 -> 1,024 columns) while recording Duration, Init_Seconds,
+    Peak_RSS_MB, HTTP_Requests, HTTP_Range_Requests, HTTP_Bytes_Transferred,
+    and per-round paired speedup ratios.
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.wide_storage_gen"
+  tables:
+    wide:
+      mode: "wide_schema"
+      codec: "zstd"
+      seed: 42
+      external_parquet: true
+
+definitions:
+  rows:
+    n50k: 50000
+  num_cols:
+    c32: 32
+    c256: 256
+    c1024: 1024
+  row_group_size:
+    rg8k: 8192
+
+execution:
+  test_suite: "remote_object_store_cliff"
+  replication: 4
+  interleaved: true
+  interleave_strategy: "abba"
+  engines:
+    - "datafusion"
+    - "duckdb_2_0"
+    - "lance"
+  matrix:
+    rows: ["n50k"]
+    num_cols: ["c32", "c256", "c1024"]
+    row_group_size: ["rg8k"]
+    object_store.profile: ["local_zero", "s3", "gcs", "wan_edge"]

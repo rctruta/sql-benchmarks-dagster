@@ -1,0 +1,41 @@
+meta:
+  name: "NULL Identity Cliff: DataFusion vs DuckDB 2.0 (ABBA Interleaved)"
+  tier: "verified"
+  description: >-
+    Counterbalanced ABBA interleaved comparison of Apache DataFusion and
+    DuckDB 2.0 on Franconi's 2VL vs 3VL NULL-identity self-join suite
+    (3VL_identity, hand-decomposed 2VL_identity, and native IS NOT DISTINCT FROM)
+    across rising NULL fractions (1% to 50%).
+
+dataset:
+  source: "sql_benchmarks.plugins.data_sources.declarative_gen"
+  seed: 42
+  tables:
+    r:
+      rows: "rows"
+      columns:
+        - name: "join_key_a"
+          provider: "sequence"
+          null_probability: "null_probability"
+
+definitions:
+  rows:
+    nano: 1000
+    micro: 10000
+  null_probability:
+    p_0_1: 0.01
+    p_1: 0.1
+    p_25: 0.25
+    p_50: 0.5
+
+execution:
+  test_suite: "null_logic"
+  replication: 4
+  interleaved: true
+  interleave_strategy: "abba"
+  engines:
+    - "datafusion"
+    - "duckdb_2_0"
+  matrix:
+    rows: ["nano", "micro"]
+    null_probability: ["p_0_1", "p_1", "p_25", "p_50"]
