@@ -49,6 +49,7 @@ suites:
   wide_vector_take:         [columnar, cross-engine, memory]
   multimodal_hybrid_flat:   [columnar, cross-engine, selectivity, memory]
   multimodal_hybrid_variant: [columnar, cross-engine, selectivity, memory]
+  remote_object_store_cliff: [columnar, cross-engine, transport, analytical]
 
 capsules:
   # Explicit overrides / extra tags for specific committed capsules.
