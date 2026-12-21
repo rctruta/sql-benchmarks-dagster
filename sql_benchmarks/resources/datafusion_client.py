@@ -58,6 +58,7 @@ DATAFUSION_SETTING_KEYS: Dict[str, tuple[str, str]] = {
     "pushdown_filters": ("datafusion.execution.parquet.pushdown_filters", "bool"),
     "enable_page_index": ("datafusion.execution.parquet.enable_page_index", "bool"),
     "parquet_pruning": ("datafusion.execution.parquet.pruning", "bool"),
+    "metadata_size_hint": ("datafusion.execution.parquet.metadata_size_hint", "int"),
 }
 
 DATAFUSION_RUNTIME_KEYS = frozenset({"memory_limit", "memory_pool"})

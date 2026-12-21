@@ -1,4 +1,4 @@
-"""Standalone isolated worker process for vanilla Apache DataFusion via uv.
+"""Standalone isolated worker process for Apache DataFusion via uv.
 
 Zero project dependencies required in the main environment; executed via:
     uv run --quiet --no-project --with datafusion==<VER> \
@@ -56,6 +56,7 @@ _SETTING_KEYS: Dict[str, tuple[str, str]] = {
     "pushdown_filters": ("datafusion.execution.parquet.pushdown_filters", "bool"),
     "enable_page_index": ("datafusion.execution.parquet.enable_page_index", "bool"),
     "parquet_pruning": ("datafusion.execution.parquet.pruning", "bool"),
+    "metadata_size_hint": ("datafusion.execution.parquet.metadata_size_hint", "int"),
 }
 _ALLOWED_MEMORY_POOLS = frozenset({"fair", "greedy"})
 
