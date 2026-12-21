@@ -702,12 +702,14 @@ class SimulatedObjectStoreProxy:
             "SB_OBJECT_STORE_ROOT",
             "SB_OBJECT_STORE_BUCKET",
             "SB_OBJECT_STORE_TOKEN",
+            "AWS_EC2_METADATA_DISABLED",
         )
         previous = {k: os.environ.get(k) for k in keys}
         os.environ["SB_OBJECT_STORE_URL"] = self.base_url
         os.environ["SB_OBJECT_STORE_ROOT"] = self.root_dir
         os.environ["SB_OBJECT_STORE_BUCKET"] = self.config.bucket
         os.environ["SB_OBJECT_STORE_TOKEN"] = self._ephemeral_token
+        os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
         try:
             yield self
         finally:

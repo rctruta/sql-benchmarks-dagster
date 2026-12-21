@@ -58,7 +58,13 @@ def test_datafusion_dialects_and_remote_suite_registered_in_taxonomy() -> None:
         ("wide_schema", {"q1_narrow_proj_4cols.sql", "q2_agg_2cols.sql", "q3_medium_proj_32cols.sql"}),
         (
             "remote_object_store_cliff",
-            {"q1_narrow_proj_4cols.sql", "q2_agg_2cols.sql", "q3_selective_point_lookup.sql"},
+            {
+                "q1_narrow_proj_4cols.sql",
+                "q2_agg_2cols.sql",
+                "q3_selective_point_lookup.sql",
+                "q4_wide_proj_24cols.sql",
+                "q5_range_filter_pushdown.sql",
+            },
         ),
     ):
         df_dir = Path(SQL_DIR) / suite / "datafusion"
@@ -167,6 +173,10 @@ def test_live_full_stack_remote_object_store_cliff_abba_three_engines(
         assert row["HTTP_Requests"] >= 2, f"{eng} did not hit proxy"
         assert row["HTTP_Bytes_Transferred"] > 0
         assert row["Peak_RSS_MB"] > 0
+        assert row["Init_Seconds"] < 0.2, (
+            f"{eng} Init_Seconds={row['Init_Seconds']}s unexpectedly high on 5ms loopback "
+            "(check AWS_EC2_METADATA_DISABLED / static loopback credentials)"
+        )
 
     # Verify paired ratios were written into fragments
     frag_dir = results_root / "f00dcafe" / "fragments"

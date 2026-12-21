@@ -184,6 +184,41 @@ def test_http_telemetry_projected_to_fragment_and_csv(
     assert row["Simulated_Network_Seconds"] == pytest.approx(0.072)
 
 
+def test_proxy_activate_env_disables_ec2_metadata_and_lance_requires_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify activate_env sets/restores AWS_EC2_METADATA_DISABLED and lance_worker passes static loopback creds."""
+    import os
+    from types import SimpleNamespace
+    from sql_benchmarks.resources import lance_worker
+
+    monkeypatch.delenv("AWS_EC2_METADATA_DISABLED", raising=False)
+    proxy = SimulatedObjectStoreProxy(str(tmp_path), {"profile": "local_zero"})
+    proxy._server = SimpleNamespace(server_address=("127.0.0.1", 19999))  # avoid socket bind in offline test
+    with proxy.activate_env():
+        assert os.environ.get("AWS_EC2_METADATA_DISABLED") == "true"
+        assert os.environ.get("SB_OBJECT_STORE_TOKEN")
+        captured: dict = {}
+
+        class _FakeLance:
+            @staticmethod
+            def dataset(uri: str, storage_options: dict | None = None):
+                captured["uri"] = uri
+                captured["opts"] = storage_options or {}
+                return "ok"
+
+        ds_dir = tmp_path / "tbl.lance"
+        ds_dir.mkdir()
+        assert lance_worker._open_lance_dataset(_FakeLance, str(ds_dir)) == "ok"
+        assert captured["opts"]["aws_access_key_id"] == os.environ["SB_OBJECT_STORE_TOKEN"]
+        assert captured["opts"]["aws_secret_access_key"] == os.environ["SB_OBJECT_STORE_TOKEN"]
+
+        monkeypatch.delenv("SB_OBJECT_STORE_TOKEN", raising=False)
+        with pytest.raises(ValueError, match="SB_OBJECT_STORE_TOKEN"):
+            lance_worker._open_lance_dataset(_FakeLance, str(ds_dir))
+    assert "AWS_EC2_METADATA_DISABLED" not in os.environ
+
+
 def test_live_http_proxy_protocol_ranges_list_and_latency(tmp_path: Path) -> None:
     """Verify real HTTP/1.1 HEAD, 206 Range, 416, 405, S3 ListObjectsV2 XML, and RTT injection."""
     pq_path = _write_sample_parquet(tmp_path / "sample.parquet", n_rows=100)

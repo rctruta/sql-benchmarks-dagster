@@ -1,15 +1,18 @@
 meta:
-  name: "Remote Object-Store Cliff: DataFusion vs DuckDB vs Lance (ABBA Interleaved)"
+  name: "Remote Object-Store Cliff: DataFusion vs DuckDB vs Lance (ABBA Interleaved, n=6)"
   tier: "verified"
   description: >-
     Cross-engine remote object-store boundary experiment combining Apache
     DataFusion, DuckDB 2.0 (httpfs), and Lance v2.2 (S3) over a single
     loopback HTTP/1.1 + S3 Range-Read proxy under counterbalanced ABBA
-    interleaved execution. Sweeps cloud latency/bandwidth profiles
-    (local_zero -> s3 -> gcs -> wan_edge) x Parquet schema width
-    (32 -> 256 -> 1,024 columns) while recording Duration, Init_Seconds,
-    Peak_RSS_MB, HTTP_Requests, HTTP_Range_Requests, HTTP_Bytes_Transferred,
-    and per-round paired speedup ratios.
+    interleaved execution (n=6 rounds for exact distribution-free 95% CIs).
+    Crosses cloud latency/bandwidth profiles (local_zero -> s3 -> wan_edge)
+    x Parquet schema width (32 -> 1,024 columns) x row-group size
+    (4,096 vs 65,536 rows) across 5 queries (narrow projection, aggregation,
+    selective point lookup, 24-column wide projection, and sorted-key range
+    pushdown) while recording Duration, Init_Seconds, Peak_RSS_MB,
+    HTTP_Requests, HTTP_Range_Requests, HTTP_Bytes_Transferred, and paired
+    speedup ratios with 95% confidence intervals.
 
 dataset:
   source: "sql_benchmarks.plugins.data_sources.wide_storage_gen"
@@ -25,14 +28,14 @@ definitions:
     n50k: 50000
   num_cols:
     c32: 32
-    c256: 256
     c1024: 1024
   row_group_size:
-    rg8k: 8192
+    rg4k: 4096
+    rg64k: 65536
 
 execution:
   test_suite: "remote_object_store_cliff"
-  replication: 4
+  replication: 6
   interleaved: true
   interleave_strategy: "abba"
   engines:
@@ -41,6 +44,6 @@ execution:
     - "lance"
   matrix:
     rows: ["n50k"]
-    num_cols: ["c32", "c256", "c1024"]
-    row_group_size: ["rg8k"]
-    object_store.profile: ["local_zero", "s3", "gcs", "wan_edge"]
+    num_cols: ["c32", "c1024"]
+    row_group_size: ["rg4k", "rg64k"]
+    object_store.profile: ["local_zero", "s3", "wan_edge"]

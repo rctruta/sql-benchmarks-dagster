@@ -171,6 +171,9 @@ def _open_lance_dataset(lance_mod: Any, ds_path: str) -> Any:
     if os.path.commonpath([root_real, ds_real]) != root_real:
         raise ValueError(f"Lance dataset {ds_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}")
     bucket = (os.getenv("SB_OBJECT_STORE_BUCKET") or "bench").strip()
+    ephemeral_token = (os.getenv("SB_OBJECT_STORE_TOKEN") or "").strip()
+    if not ephemeral_token:
+        raise ValueError("SB_OBJECT_STORE_TOKEN is required when SB_OBJECT_STORE_URL is set")
     rel = os.path.relpath(ds_real, root_real).replace(os.sep, "/")
     s3_uri = f"s3://{bucket}/{rel}"
     return lance_mod.dataset(
@@ -179,6 +182,8 @@ def _open_lance_dataset(lance_mod: Any, ds_path: str) -> Any:
             "aws_endpoint": raw_url,
             "allow_http": "true",
             "aws_skip_signature": "true",
+            "aws_access_key_id": ephemeral_token,
+            "aws_secret_access_key": ephemeral_token,
             "aws_region": "us-east-1",
             "aws_virtual_hosted_style_request": "false",
         },
