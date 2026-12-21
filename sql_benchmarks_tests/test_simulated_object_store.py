@@ -219,6 +219,46 @@ def test_proxy_activate_env_disables_ec2_metadata_and_lance_requires_token(
     assert "AWS_EC2_METADATA_DISABLED" not in os.environ
 
 
+def test_duckdb_http_init_seconds_excludes_httpfs_install_and_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify one-time INSTALL/LOAD httpfs latency is excluded from DuckDB Init_Seconds."""
+    import time
+    from sql_benchmarks.resources import duckdb_worker
+
+    pq_file = tmp_path / "tbl.parquet"
+    pq_file.write_bytes(b"PAR1")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"wide": str(pq_file)}), encoding="utf-8")
+
+    monkeypatch.setenv("SB_OBJECT_STORE_URL", "http://127.0.0.1:19999")
+    monkeypatch.setenv("SB_OBJECT_STORE_ROOT", str(tmp_path))
+
+    seen_sql: list[str] = []
+    seen_urls: list[str] = []
+
+    class _FakeRel:
+        def to_view(self, name: str, replace: bool = True) -> None:
+            seen_urls.append(f"view:{name}")
+
+    class _FakeCon:
+        def execute(self, sql: str) -> None:
+            seen_sql.append(sql)
+            if sql == "LOAD httpfs" and "INSTALL httpfs" not in seen_sql:
+                raise RuntimeError("httpfs not installed yet")
+            if sql == "INSTALL httpfs":
+                time.sleep(0.06)
+
+        def read_parquet(self, url: str) -> _FakeRel:
+            seen_urls.append(url)
+            return _FakeRel()
+
+    init_s = duckdb_worker._setup_http_object_store_views(_FakeCon(), str(manifest))
+    assert seen_sql == ["LOAD httpfs", "INSTALL httpfs", "LOAD httpfs"]
+    assert seen_urls == ["http://127.0.0.1:19999/tbl.parquet", "view:wide"]
+    assert init_s < 0.03, f"INSTALL httpfs delay leaked into init_seconds: {init_s:.4f}s"
+
+
 def test_live_http_proxy_protocol_ranges_list_and_latency(tmp_path: Path) -> None:
     """Verify real HTTP/1.1 HEAD, 206 Range, 416, 405, S3 ListObjectsV2 XML, and RTT injection."""
     pq_path = _write_sample_parquet(tmp_path / "sample.parquet", n_rows=100)

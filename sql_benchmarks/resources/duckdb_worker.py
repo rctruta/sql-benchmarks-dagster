@@ -88,13 +88,15 @@ def _setup_http_object_store_views(con, manifest_path: str) -> float:
     if not isinstance(manifest, dict) or not manifest:
         raise ValueError(f"Empty or corrupt DuckDB table manifest: {manifest_path}")
 
-    t_init0 = time.perf_counter()
+    # Ensure httpfs is installed and loaded before timing remote metadata registration,
+    # matching DataFusion (AmazonS3 client setup) and Lance (module import) init boundaries.
     try:
         con.execute("LOAD httpfs")
     except Exception:
         con.execute("INSTALL httpfs")
         con.execute("LOAD httpfs")
 
+    t_init0 = time.perf_counter()
     for tbl_name, tbl_path in sorted(manifest.items()):
         _assert_safe_identifier(str(tbl_name), "table name")
         real = os.path.realpath(str(tbl_path))
