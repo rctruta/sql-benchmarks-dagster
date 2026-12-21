@@ -576,12 +576,15 @@ def _make_handler(state: _ProxyState) -> type[BaseHTTPRequestHandler]:
                     self.end_headers()
                     fh.seek(start)
                     remaining = length
-                    while remaining > 0:
-                        chunk = fh.read(min(_CHUNK_BYTES, remaining))
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
-                        remaining -= len(chunk)
+                    try:
+                        while remaining > 0:
+                            chunk = fh.read(min(_CHUNK_BYTES, remaining))
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                            remaining -= len(chunk)
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
                 else:
                     bw_s = state.transfer_delay_seconds(total_size)
                     if bw_s > 0.0:
@@ -594,11 +597,14 @@ def _make_handler(state: _ProxyState) -> type[BaseHTTPRequestHandler]:
                     self.send_header("ETag", etag)
                     self.send_header("Last-Modified", last_mod)
                     self.end_headers()
-                    while True:
-                        chunk = fh.read(_CHUNK_BYTES)
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
+                    try:
+                        while True:
+                            chunk = fh.read(_CHUNK_BYTES)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
             finally:
                 fh.close()
 
@@ -622,6 +628,13 @@ def _make_handler(state: _ProxyState) -> type[BaseHTTPRequestHandler]:
     return _SimulatedObjectStoreHandler
 
 
+class _HighBacklogThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a larger TCP listen backlog for concurrent Range GET bursts."""
+
+    request_queue_size = 128
+    daemon_threads = True
+
+
 class SimulatedObjectStoreProxy:
     """Managed loopback HTTP/1.1 + S3 Range-Read proxy serving a local root directory."""
 
@@ -637,7 +650,7 @@ class SimulatedObjectStoreProxy:
         self.root_dir = os.path.realpath(root_dir)
         self._ephemeral_token = secrets.token_hex(16)
         self._state = _ProxyState(self.root_dir, self.config)
-        self._server: Optional[ThreadingHTTPServer] = None
+        self._server: Optional[_HighBacklogThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
 
     @property
@@ -668,8 +681,7 @@ class SimulatedObjectStoreProxy:
         if self._server is not None:
             return self
         handler_cls = _make_handler(self._state)
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
-        self._server.daemon_threads = True
+        self._server = _HighBacklogThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
         self._thread = threading.Thread(
             target=self._server.serve_forever,
             kwargs={"poll_interval": 0.05},
