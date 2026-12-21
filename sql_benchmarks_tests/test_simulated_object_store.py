@@ -259,6 +259,14 @@ def test_duckdb_http_init_seconds_excludes_httpfs_install_and_load(
     assert init_s < 0.03, f"INSTALL httpfs delay leaked into init_seconds: {init_s:.4f}s"
 
 
+def test_proxy_server_uses_high_tcp_backlog() -> None:
+    """Verify proxy overrides stdlib TCPServer's default listen(5) backlog for Range bursts."""
+    from sql_benchmarks.utils.simulated_object_store import _HighBacklogThreadingHTTPServer
+
+    assert _HighBacklogThreadingHTTPServer.request_queue_size >= 128
+    assert _HighBacklogThreadingHTTPServer.daemon_threads is True
+
+
 def test_live_http_proxy_protocol_ranges_list_and_latency(tmp_path: Path) -> None:
     """Verify real HTTP/1.1 HEAD, 206 Range, 416, 405, S3 ListObjectsV2 XML, and RTT injection."""
     pq_path = _write_sample_parquet(tmp_path / "sample.parquet", n_rows=100)
@@ -375,3 +383,33 @@ def test_live_cross_engine_simulated_object_store_reads(
             assert dur_duck is not None and dur_duck >= 0.0
             assert m_duck["http_requests"] >= 2
             assert m_duck["http_bytes_transferred"] > 0
+
+
+def test_live_http_proxy_concurrent_range_burst(tmp_path: Path) -> None:
+    """Verify 32 simultaneous Range GETs succeed without TCP listen-backlog drops."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    pq_path = _write_sample_parquet(tmp_path / "burst.parquet", n_rows=200)
+    raw_bytes = pq_path.read_bytes()
+
+    with SimulatedObjectStoreProxy(
+        str(tmp_path),
+        {"profile": "local_zero", "rtt_ms": 5.0, "bandwidth_mbps": 0.0},
+    ) as proxy:
+
+        def _fetch_suffix(_idx: int) -> tuple[int, bytes]:
+            conn = http.client.HTTPConnection("127.0.0.1", proxy.port, timeout=5)
+            try:
+                conn.request("GET", "/bench/burst.parquet", headers={"Range": "bytes=-8"})
+                resp = conn.getresponse()
+                return resp.status, resp.read()
+            finally:
+                conn.close()
+
+        with ThreadPoolExecutor(max_workers=32) as pool:
+            results = list(pool.map(_fetch_suffix, range(32)))
+
+        assert len(results) == 32
+        assert all(status == 206 and body == raw_bytes[-8:] for status, body in results)
+        snap = proxy.snapshot_metrics()
+        assert snap["http_range_requests"] == 32
