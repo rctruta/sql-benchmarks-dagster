@@ -193,3 +193,9 @@ ignore = ["S101", "S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "sql_benchmarks_tests/**" = ["S105", "S106", "S108"]
+
+[tool.ai_sec_gate.scan]
+# Temporary narrow waiver: CVE-2026-137940 affects Pillow <= 13.1.0 (ImageMath TIFF DoS;
+# no patched release on PyPI yet; SBD only uses matplotlib for static charts, never ImageMath).
+# Remove once Pillow > 13.1.0 ships on PyPI.
+disable_rules = ["PY-DEP-CVE-2026-137940"]

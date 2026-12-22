@@ -40,7 +40,10 @@ jobs:
         run: uvx ruff check .
 
       - name: Dependency Vulnerability Audit
-        run: uv run --with pip-audit pip-audit
+        # Temporary narrow waiver: CVE-2026-137940 affects Pillow <= 13.1.0 (ImageMath TIFF DoS;
+        # no patched release on PyPI yet; SBD only uses matplotlib for static charts, never ImageMath).
+        # Remove once Pillow > 13.1.0 ships on PyPI.
+        run: uv run --with pip-audit pip-audit --ignore-vuln CVE-2026-137940
 
       - name: Check Dependency Drift
         env:
