@@ -269,7 +269,7 @@ def test_list_results(client):
 
 
 def test_list_results_engine_filter_excludes(client):
-    resp = client.get("/v1/results", params={"engine": "actian"})
+    resp = client.get("/v1/results", params={"engine": "datafusion"})
     assert resp.json()["total"] == 0
 
 
@@ -356,7 +356,7 @@ def test_recommend(client):
     body = resp.json()
     assert body["recommended_engine"] == "duckdb"
     assert EXP_ID in body["supporting_experiments"]
-    assert "No data for 'actian'" in " ".join(body["caveats"])
+    assert "No data for 'datafusion'" in " ".join(body["caveats"])
 
 
 def test_recommend_no_data(client):

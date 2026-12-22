@@ -69,7 +69,7 @@ def recommend_engine(
 
     rankings = score_engines(all_fragments)
     caveats = []
-    known_engines = {"postgres", "duckdb", "actian"}
+    known_engines = {"postgres", "duckdb", "datafusion"}
 
     if not rankings:
         engines_with_data = set()

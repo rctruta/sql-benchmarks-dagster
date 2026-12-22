@@ -60,17 +60,34 @@ def generate_experiment_hash(config_dict, root_dir):
     config_str = json.dumps(clean_config, sort_keys=True)
     hasher.update(config_str.encode('utf-8'))
 
-    def hash_folder(folder_path, extension, normalizer=None, exclude_dirs=()):
-        if not os.path.exists(folder_path): return
+    from . import common
 
-        for root, dirs, files in os.walk(folder_path):
+    root_real = os.path.realpath(root_dir)
+    sql_root = os.path.realpath(common.SQL_DIR)
+
+    def hash_folder(folder_path, base_dir, extension, normalizer=None, exclude_dirs=()):
+        base_real = os.path.realpath(base_dir)
+        norm_folder = os.path.realpath(folder_path)
+        if norm_folder == base_real:
+            safe_folder = base_real
+        else:
+            if not norm_folder.startswith(base_real + os.sep):
+                raise ValueError(f"Refusing to hash path outside project root: {folder_path!r}")
+            safe_folder = norm_folder
+        if not os.path.exists(safe_folder):
+            return
+
+        for root, dirs, files in os.walk(safe_folder):
             dirs[:] = sorted(d for d in dirs if d not in exclude_dirs)
             for file in sorted(files):
                 if file.endswith(extension):
-                    rel_path = os.path.relpath(os.path.join(root, file), root_dir)
+                    full_path = os.path.realpath(os.path.join(root, file))
+                    if not full_path.startswith(base_real + os.sep):
+                        continue
+                    rel_path = os.path.relpath(full_path, root_dir)
                     hasher.update(rel_path.encode('utf-8'))
 
-                    with open(os.path.join(root, file), 'r', encoding='utf-8') as f:
+                    with open(full_path, 'r', encoding='utf-8') as f:
                         content = f.read()
 
                     if normalizer:
@@ -79,8 +96,9 @@ def generate_experiment_hash(config_dict, root_dir):
                     hasher.update(content.encode('utf-8'))
 
     # 2. Hash SQL Files
-    target_sql_dir = get_target_sql_dir(config_dict)
-    hash_folder(target_sql_dir, ".sql", normalizer=normalize_sql)
+    target_sql_dir = os.path.realpath(get_target_sql_dir(config_dict))
+    sql_base = root_real if target_sql_dir.startswith(root_real + os.sep) else sql_root
+    hash_folder(target_sql_dir, sql_base, ".sql", normalizer=normalize_sql)
 
     # 3. Hash ALL Python that can change what a measurement means: the whole
     #    package — orchestration (assets/), engines (resources/), data
@@ -92,6 +110,7 @@ def generate_experiment_hash(config_dict, root_dir):
     #    versions, hardware) are recorded in the capsule metadata instead.
     hash_folder(
         os.path.join(root_dir, "sql_benchmarks"),
+        root_real,
         ".py",
         normalizer=normalize_python,
         exclude_dirs=("api", "experiments", "__pycache__"),

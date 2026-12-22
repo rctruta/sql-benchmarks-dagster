@@ -23,7 +23,6 @@ from .resources.duckdb import DuckDBEngine
 from .resources.datafusion_engine import DataFusionEngine
 from .resources.dfv import DfvEngine
 from .resources.lance_engine import LanceEngine
-from .resources.actian import ActianEngine
 from .resources.typedb_engine import TypeDBEngine
 from .resources.quack import QuackEngine, QuackAdbcEngine
 from .resources.malloy import MalloyEngine
@@ -175,7 +174,6 @@ defs = Definitions(
             token=os.getenv("SB_QUACK_TOKEN", ""),
             pushdown=True,
         ),
-        "actian": ActianEngine(),
         "typedb": TypeDBEngine(
             address=typedb_address,
             relation_configs=ACTIVE_RELATION_CONFIGS,

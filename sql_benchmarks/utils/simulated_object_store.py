@@ -238,10 +238,7 @@ def _resolve_contained_path(root_real: str, rel_key: str) -> Optional[str]:
     if any(p in (".", "..") for p in parts):
         return None
     candidate = os.path.realpath(os.path.join(root_real, *parts))
-    try:
-        if os.path.commonpath([root_real, candidate]) != root_real:
-            return None
-    except ValueError:
+    if candidate != root_real and not candidate.startswith(root_real + os.sep):
         return None
     return candidate
 
@@ -666,7 +663,7 @@ class SimulatedObjectStoreProxy:
     def key_for_path(self, local_path: str) -> str:
         """Convert a local path inside `root_dir` into its POSIX object key."""
         real = os.path.realpath(local_path)
-        if os.path.commonpath([self.root_dir, real]) != self.root_dir:
+        if real != self.root_dir and not real.startswith(self.root_dir + os.sep):
             raise ValueError(f"Path {local_path!r} lies outside proxy root {self.root_dir!r}")
         rel = os.path.relpath(real, self.root_dir)
         return rel.replace(os.sep, "/")

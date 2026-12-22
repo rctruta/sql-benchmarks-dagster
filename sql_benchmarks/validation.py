@@ -132,6 +132,7 @@ def _check_query_placeholders_bind(config: dict, source_label: str) -> None:
     import jinja2
     import jinja2.meta
 
+    from .utils import common
     from .utils.common import get_engine_sql_dialect, get_target_sql_dir
 
     execution = config.get("execution") or {}
@@ -142,16 +143,29 @@ def _check_query_placeholders_bind(config: dict, source_label: str) -> None:
     if not execution.get("test_suite") or not engines or not tables:
         return
 
-    target_dir = get_target_sql_dir(config)
+    sql_root = os.path.realpath(common.SQL_DIR)
+    target_dir = os.path.realpath(get_target_sql_dir(config))
+    if target_dir != sql_root and not target_dir.startswith(sql_root + os.sep):
+        raise ValueError(
+            f"SEMANTIC ERROR in {source_label}: test_suite path escapes SQL_DIR."
+        )
     env = jinja2.Environment(autoescape=True)
 
     for engine in engines:
-        dialect_dir = os.path.join(target_dir, get_engine_sql_dialect(engine))
-        query_files = sorted(
+        dialect_dir = os.path.realpath(os.path.join(target_dir, get_engine_sql_dialect(engine)))
+        if not dialect_dir.startswith(target_dir + os.sep):
+            raise ValueError(
+                f"SEMANTIC ERROR in {source_label}: engine '{engine}' resolves outside '{target_dir}'."
+            )
+        raw_query_files = sorted(
             glob.glob(os.path.join(dialect_dir, "*.sql"))
             + glob.glob(os.path.join(dialect_dir, "*.malloy"))
         )
-        query_files = [f for f in query_files if os.path.getsize(f) > 0]
+        query_files = []
+        for candidate in raw_query_files:
+            real_candidate = os.path.realpath(candidate)
+            if real_candidate.startswith(dialect_dir + os.sep) and os.path.getsize(real_candidate) > 0:
+                query_files.append(real_candidate)
         if not query_files:
             raise ValueError(
                 f"SEMANTIC ERROR in {source_label}: engine '{engine}' has no "
@@ -160,6 +174,8 @@ def _check_query_placeholders_bind(config: dict, source_label: str) -> None:
                 f"dialect's query files or remove the engine."
             )
         for path in query_files:
+            if not path.startswith(dialect_dir + os.sep):
+                raise ValueError(f"SEMANTIC ERROR in {source_label}: query path escapes '{dialect_dir}'.")
             with open(path, "r") as fh:
                 raw = fh.read()
             try:
@@ -217,13 +233,21 @@ _MEMORY_UNIT_BYTES = {
 
 def _parse_memory_bytes(value) -> "int | None":
     """'512MB' / '16GB' / '1.5GiB' -> bytes. None if not a memory string."""
-    import re
     if not isinstance(value, str):
         return None
-    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([KMGT]i?B)\s*", value, re.IGNORECASE)
-    if not m:
+    s = value.strip().lower()
+    if not s or len(s) > 32:
         return None
-    return int(float(m.group(1)) * _MEMORY_UNIT_BYTES[m.group(2).lower()])
+    for unit in sorted(_MEMORY_UNIT_BYTES, key=len, reverse=True):
+        if s.endswith(unit):
+            num_str = s[: -len(unit)].strip()
+            if not num_str:
+                return None
+            parts = num_str.split(".")
+            if len(parts) > 2 or not parts[0].isdigit() or (len(parts) == 2 and not parts[1].isdigit()):
+                return None
+            return int(float(num_str) * _MEMORY_UNIT_BYTES[unit])
+    return None
 
 
 def _host_memory_bytes() -> int:

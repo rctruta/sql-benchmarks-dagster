@@ -103,3 +103,26 @@ def test_empty_query_file_rejected(suite):
     (suite / "duckdb" / "q.sql").write_text("")
     with pytest.raises(ValueError, match="no query files"):
         _check_query_placeholders_bind(_config(["duckdb"]), "test")
+
+
+def test_traversal_test_suite_rejected(suite):
+    cfg = _config(["duckdb"])
+    cfg["execution"]["test_suite"] = "../../etc"
+    with pytest.raises(ValueError, match="escapes SQL_DIR"):
+        _check_query_placeholders_bind(cfg, "test")
+
+
+def test_parse_memory_bytes_handles_units_and_adversarial_digits():
+    import time
+    from sql_benchmarks.validation import _parse_memory_bytes
+
+    assert _parse_memory_bytes("512MB") == 512 * 1024 ** 2
+    assert _parse_memory_bytes(" 1.5 GiB ") == int(1.5 * 1024 ** 3)
+    assert _parse_memory_bytes("16GB") == 16 * 1024 ** 3
+    assert _parse_memory_bytes("-4GB") is None
+    assert _parse_memory_bytes("1.2.3GB") is None
+    assert _parse_memory_bytes("abc") is None
+
+    t0 = time.monotonic()
+    assert _parse_memory_bytes("0" * 50_000 + "x") is None
+    assert (time.monotonic() - t0) < 0.1
