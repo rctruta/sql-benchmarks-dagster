@@ -72,8 +72,14 @@ def load_context() -> Dict[str, Any]:
     return context
 
 def get_target_sql_dir(config):
+    sql_root = os.path.realpath(SQL_DIR)
     suite = config.get("execution", {}).get("test_suite", "")
-    return os.path.join(SQL_DIR, suite) if suite else SQL_DIR
+    if not suite:
+        return sql_root
+    candidate = os.path.realpath(os.path.join(sql_root, str(suite)))
+    if candidate != sql_root and not candidate.startswith(sql_root + os.sep):
+        raise ValueError(f"Invalid test_suite path escapes SQL_DIR: {suite!r}")
+    return candidate
 
 # ==========================================
 # 2. SCHEMA PARSING

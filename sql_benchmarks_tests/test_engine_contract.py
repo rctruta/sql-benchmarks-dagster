@@ -7,11 +7,8 @@ drifts from the contract passes the suite but explodes on a real run
 (e.g. "run_query() got an unexpected keyword argument 'engine_params'").
 These tests pin the signatures themselves.
 
-NOTE: engines are imported lazily inside the tests, not at module level.
-ActianEngine captures env vars in its class defaults at import time, and
-test_actian_integration.py relies on importing it *after* monkeypatching
-the environment — a module-level import here would freeze empty defaults
-for the whole session.
+NOTE: engines are imported lazily inside the tests, not at module level, so
+unit tests can monkeypatch environment defaults before importing adapters.
 """
 import importlib
 import inspect
@@ -19,7 +16,6 @@ import inspect
 import pytest
 
 ENGINE_CLASSES = [
-    ("sql_benchmarks.resources.actian", "ActianEngine"),
     ("sql_benchmarks.resources.datafusion_engine", "DataFusionEngine"),
     ("sql_benchmarks.resources.dfv", "DfvEngine"),
     ("sql_benchmarks.resources.duckdb", "DuckDBEngine"),

@@ -60,17 +60,37 @@ def generate_experiment_hash(config_dict, root_dir):
     config_str = json.dumps(clean_config, sort_keys=True)
     hasher.update(config_str.encode('utf-8'))
 
-    def hash_folder(folder_path, extension, normalizer=None, exclude_dirs=()):
-        if not os.path.exists(folder_path): return
+    from . import common
 
-        for root, dirs, files in os.walk(folder_path):
+    root_real = os.path.realpath(root_dir)
+    sql_root = os.path.realpath(common.SQL_DIR)
+
+    def hash_folder(folder_path, extension, normalizer=None, exclude_dirs=()):
+        norm_folder = os.path.realpath(folder_path)
+        if not (
+            norm_folder == root_real
+            or norm_folder.startswith(root_real + os.sep)
+            or norm_folder == sql_root
+            or norm_folder.startswith(sql_root + os.sep)
+        ):
+            raise ValueError(f"Refusing to hash path outside project root: {folder_path!r}")
+        if not os.path.exists(norm_folder):
+            return
+
+        for root, dirs, files in os.walk(norm_folder):
             dirs[:] = sorted(d for d in dirs if d not in exclude_dirs)
             for file in sorted(files):
                 if file.endswith(extension):
-                    rel_path = os.path.relpath(os.path.join(root, file), root_dir)
+                    full_path = os.path.realpath(os.path.join(root, file))
+                    if not (
+                        full_path.startswith(root_real + os.sep)
+                        or full_path.startswith(sql_root + os.sep)
+                    ):
+                        continue
+                    rel_path = os.path.relpath(full_path, root_dir)
                     hasher.update(rel_path.encode('utf-8'))
 
-                    with open(os.path.join(root, file), 'r', encoding='utf-8') as f:
+                    with open(full_path, 'r', encoding='utf-8') as f:
                         content = f.read()
 
                     if normalizer:

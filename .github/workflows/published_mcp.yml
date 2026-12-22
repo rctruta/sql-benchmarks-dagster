@@ -18,6 +18,9 @@ on:
   release:
     types: [published]            # a release is exactly when this can break
 
+permissions:
+  contents: read
+
 jobs:
   cold-install:
     name: cold install answers MCP with no REST API
