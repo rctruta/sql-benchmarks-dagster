@@ -68,12 +68,16 @@ def generate_experiment_hash(config_dict, root_dir):
     def hash_folder(folder_path, base_dir, extension, normalizer=None, exclude_dirs=()):
         base_real = os.path.realpath(base_dir)
         norm_folder = os.path.realpath(folder_path)
-        if norm_folder != base_real and not norm_folder.startswith(base_real + os.sep):
-            raise ValueError(f"Refusing to hash path outside project root: {folder_path!r}")
-        if not os.path.exists(norm_folder):
+        if norm_folder == base_real:
+            safe_folder = base_real
+        else:
+            if not norm_folder.startswith(base_real + os.sep):
+                raise ValueError(f"Refusing to hash path outside project root: {folder_path!r}")
+            safe_folder = norm_folder
+        if not os.path.exists(safe_folder):
             return
 
-        for root, dirs, files in os.walk(norm_folder):
+        for root, dirs, files in os.walk(safe_folder):
             dirs[:] = sorted(d for d in dirs if d not in exclude_dirs)
             for file in sorted(files):
                 if file.endswith(extension):
