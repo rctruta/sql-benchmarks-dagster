@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "timestamp": "2026-12-20T22:06:57.508456",
+    "experiment_id": "bee450ef",
+    "dagster_run_id": "feedb45a-d4f8-4d3f-bdfc-944f1f4f35de",
+    "engine": "duckdb_2_0",
+    "asset": "e_bee450ef__duckdb_2_0_benchmark_q2_agg_2cols",
+    "partition": "c1024_s3_rg64k_n50k"
+  },
+  "metrics": {
+    "duration_seconds": 0.09133315303673346,
+    "durations_raw": [
+      0.09821437485516071,
+      0.09428370837122202,
+      0.08576154243201017,
+      0.09040237497538328,
+      0.09320987481623888,
+      0.08612704277038574
+    ],
+    "replication_factor": 6,
+    "write_seconds": 0.042642333544790745,
+    "peak_rss_bytes": 67330048,
+    "init_seconds": 0.0724564166739583,
+    "duckdb_version": "2.0.0",
+    "http_requests": 5,
+    "http_head_requests": 2,
+    "http_range_requests": 3,
+    "http_full_get_requests": 0,
+    "http_list_requests": 0,
+    "http_bytes_transferred": 586844,
+    "simulated_network_seconds": 0.099597,
+    "proxy_profile": "s3",
+    "proxy_rtt_ms": 24.0,
+    "proxy_bandwidth_mbps": 100.0,
+    "peak_rss_raw": [
+      66584576,
+      68386816,
+      67239936,
+      67420160,
+      67076096,
+      67420160
+    ],
+    "init_seconds_raw": [
+      0.07577008381485939,
+      0.06817433331161737,
+      0.06914274953305721,
+      0.07796862535178661,
+      0.0687568336725235,
+      0.07662862446159124
+    ],
+    "http_requests_raw": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "http_bytes_transferred_raw": [
+      586844,
+      586844,
+      586844,
+      586844,
+      586844,
+      586844
+    ],
+    "simulated_network_seconds_raw": [
+      0.099597,
+      0.099597,
+      0.099597,
+      0.099597,
+      0.099597,
+      0.099597
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      1,
+      0,
+      2,
+      2,
+      0
+    ],
+    "execution_schedule": [
+      [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      [
+        "lance",
+        "duckdb_2_0",
+        "datafusion"
+      ],
+      [
+        "duckdb_2_0",
+        "lance",
+        "datafusion"
+      ],
+      [
+        "datafusion",
+        "lance",
+        "duckdb_2_0"
+      ],
+      [
+        "lance",
+        "datafusion",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "datafusion",
+        "lance"
+      ]
+    ],
+    "paired_vs": {
+      "datafusion": {
+        "n_pairs": 6,
+        "median_ratio": 1.267137,
+        "ratios_raw": [
+          0.971512,
+          1.304622,
+          1.315098,
+          1.247951,
+          1.286323,
+          1.207367
+        ],
+        "ci95_rel_half_width": 0.135576
+      },
+      "lance": {
+        "n_pairs": 6,
+        "median_ratio": 0.575154,
+        "ratios_raw": [
+          0.561668,
+          0.58864,
+          0.553084,
+          0.598986,
+          0.61796,
+          0.557454
+        ],
+        "ci95_rel_half_width": 0.056399
+      }
+    }
+  },
+  "parameters": {
+    "num_cols": 1024,
+    "object_store.profile": "s3",
+    "row_group_size": 65536,
+    "rows": 50000
+  }
+}
