@@ -58,6 +58,7 @@ python scripts/tools/gen_experiment_catalog.py
 | [`af6ba593`](../sql_benchmarks/experiments/results/af6ba593/) | Connectivity cost at scale: psycopg vs ADBC vs connectorx to 10M (cross-over) | exploratory | postgres_transport | transport | ✓ |
 | [`014fb8f6`](../sql_benchmarks/experiments/results/014fb8f6/) | Cross-Engine Parquet Variant Read Matrix | verified | dfv, duckdb_1_5, duckdb_2_0 | variant_read | ✓ |
 | [`75e5b5b8`](../sql_benchmarks/experiments/results/75e5b5b8/) | DuckDB 2.0 Native VARIANT Storage Baseline | verified | duckdb_2_0 | variant_read | ✓ |
+| [`61848032`](../sql_benchmarks/experiments/results/61848032/) | Live AWS S3 (us-east-1) Calibration Anchor for bee450ef (ABBA, n=6) | exploratory | datafusion, duckdb_2_0, lance | remote_object_store_cliff | ✓ |
 | [`2f5c74e2`](../sql_benchmarks/experiments/results/2f5c74e2/) | Malloy Semantic Layer Tax | exploratory | duckdb, malloy | analytical_wall | ✓ |
 | [`fd3fa6a4`](../sql_benchmarks/experiments/results/fd3fa6a4/) | Malloy Semantic Layer Tax | — | duckdb, malloy | analytical_wall | ✓ |
 | [`e9087f8d`](../sql_benchmarks/experiments/results/e9087f8d/) | Multimodal Hybrid Parquet Variant: Native DuckDB 2.0 Control | verified | duckdb_2_0 | multimodal_hybrid_variant | ✓ |
@@ -77,11 +78,12 @@ python scripts/tools/gen_experiment_catalog.py
 | [`461beee8`](../sql_benchmarks/experiments/results/461beee8/) | Quack Selectivity: does attach mode push predicates down? | — | duckdb, quack, quack_pushdown, postgres | selectivity | ✓ |
 | [`b82b4eae`](../sql_benchmarks/experiments/results/b82b4eae/) | Quack vs In-Process DuckDB | — | duckdb, quack | analytical_wall | ✓ |
 | [`902d1277`](../sql_benchmarks/experiments/results/902d1277/) | Quack vs Postgres: Client-Server Head-to-Head | — | duckdb, quack_pushdown, postgres | analytical_wall | ✓ |
+| [`bee450ef`](../sql_benchmarks/experiments/results/bee450ef/) | Remote Object-Store Cliff: DataFusion vs DuckDB vs Lance (ABBA Interleaved, n=6) | verified | datafusion, duckdb_2_0, lance | remote_object_store_cliff | ✓ |
 | [`b198363e`](../sql_benchmarks/experiments/results/b198363e/) | TPC-H Q3 Quack Validation | — | duckdb, quack, quack_pushdown | tpch | ✓ |
 | [`ec352ccb`](../sql_benchmarks/experiments/results/ec352ccb/) | Wide-Schema Parquet Thrift Footer Cliff vs Lance v2.2 | verified | lance, dfv, duckdb_2_0 | wide_schema | ✓ |
 | [`2510cefb`](../sql_benchmarks/experiments/results/2510cefb/) | Wide-Vector Random Take: Lance v2.2 vs Parquet FSL vs FLBA | verified | lance, duckdb_2_0 | wide_vector_take | ✓ |
 | [`ec77fa37`](../sql_benchmarks/experiments/results/ec77fa37/) | Wide-Vector Random Take: Native DuckDB 2.0 Control | verified | duckdb_2_0 | wide_vector_take | ✓ |
 | [`253e71ab`](../sql_benchmarks/experiments/results/253e71ab/) | — | — | duckdb_1_5, duckdb_2_0 | analytical_wall | ✓ |
 
-*27 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
+*29 capsules. Generated from the sealed configs — regenerate with `python scripts/tools/gen_experiment_catalog.py`.*
 <!-- CATALOG:END -->

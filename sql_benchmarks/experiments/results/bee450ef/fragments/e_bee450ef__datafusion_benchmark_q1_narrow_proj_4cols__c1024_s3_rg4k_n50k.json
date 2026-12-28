@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "timestamp": "2026-12-20T22:05:17.940237",
+    "experiment_id": "bee450ef",
+    "dagster_run_id": "2b705409-458f-42a5-96c6-20519eb3fcbe",
+    "engine": "datafusion",
+    "asset": "e_bee450ef__datafusion_benchmark_q1_narrow_proj_4cols",
+    "partition": "c1024_s3_rg4k_n50k"
+  },
+  "metrics": {
+    "duration_seconds": null,
+    "durations_raw": [],
+    "replication_factor": 0,
+    "dnf": true,
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "execution_schedule": [
+      [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      [
+        "lance",
+        "duckdb_2_0",
+        "datafusion"
+      ],
+      [
+        "duckdb_2_0",
+        "lance",
+        "datafusion"
+      ],
+      [
+        "datafusion",
+        "lance",
+        "duckdb_2_0"
+      ],
+      [
+        "lance",
+        "datafusion",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "datafusion",
+        "lance"
+      ]
+    ]
+  },
+  "parameters": {
+    "num_cols": 1024,
+    "object_store.profile": "s3",
+    "row_group_size": 4096,
+    "rows": 50000,
+    "engine_params": {
+      "object_store": {
+        "profile": "s3"
+      }
+    }
+  }
+}

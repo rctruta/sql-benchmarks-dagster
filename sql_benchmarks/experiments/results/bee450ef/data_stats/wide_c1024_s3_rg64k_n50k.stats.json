@@ -1,0 +1,266 @@
+{
+  "rows": 50000,
+  "profile_backend": "pyarrow_footer_metadata",
+  "num_columns": 1024,
+  "row_groups": 1,
+  "file_size_bytes": 278803548,
+  "parquet_footer_bytes": 216496,
+  "columns": {
+    "id": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "group_key": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "filter_val": {
+      "dtype": "double",
+      "metadata": {}
+    },
+    "metric_0": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_1": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_2": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_3": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_4": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_5": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_6": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_7": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_8": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_9": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_10": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_11": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_12": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_13": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_14": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_15": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_16": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_17": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_18": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_19": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_20": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_21": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_22": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_23": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_24": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_25": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_26": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_27": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_28": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_29": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_30": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_31": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_32": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_33": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_34": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_35": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_36": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_37": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_38": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_39": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_40": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_41": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_42": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_43": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_44": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_45": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_46": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_47": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_48": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_49": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_50": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_51": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_52": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_53": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_54": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_55": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_56": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_57": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_58": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_59": {
+      "dtype": "float",
+      "metadata": {}
+    },
+    "metric_60": {
+      "dtype": "float",
+      "metadata": {}
+    }
+  }
+}

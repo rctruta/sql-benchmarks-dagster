@@ -1,0 +1,90 @@
+{
+  "anchor_capsule": "bee450ef",
+  "partition": "c1024_rg64k_n50k_seed42",
+  "aws_region": "us-east-1",
+  "reps": 6,
+  "timestamp_utc": "2026-12-28T23:22:11.014046+00:00",
+  "environment": {
+    "os": "Darwin 24.4.0",
+    "machine": "arm64",
+    "cpu_count_logical": 8,
+    "cpu_count_physical": 8,
+    "ram_total_gb": 16.0,
+    "python_version": "3.11.14"
+  },
+  "generator": "sqlbenchdag-live-s3-anchor (datafusion==56.0.0, duckdb==2.0.0, pylance==15.0.0)",
+  "host_quietness_before": {
+    "status": "busy",
+    "quiet": false,
+    "cpu_percent": 28.8,
+    "load_1m": 2.78,
+    "load_5m": 2.7,
+    "load_15m": 2.59,
+    "cpu_count_logical": 8,
+    "cpu_count_physical": 8,
+    "load_per_core": 0.347,
+    "ram_available_gb": 3.3,
+    "thresholds": {
+      "max_cpu_percent": 25.0,
+      "max_load_per_core": 0.75,
+      "min_available_ram_gb": 2.0
+    },
+    "reasons": [
+      "CPU utilization 28.8% exceeds quiet threshold 25.0%"
+    ],
+    "remediation": [
+      "Close heavy background apps/builds or wait 30-60s and re-check via `sqlbench host-check` (or MCP `check_host_quietness()`).",
+      "For exploratory / dev runs, set `meta.tier: exploratory` (advisory only) or pass `--allow-busy-host` / `allow_busy_host=True` / `SB_ALLOW_BUSY_HOST=1` (the override is recorded in capsule metadata).",
+      "For zero-contention publication measurements, run on an idle dedicated or bare-metal host."
+    ],
+    "sampled_at_utc": "2026-12-28T23:20:33Z"
+  },
+  "host_quietness_after": {
+    "status": "quiet",
+    "quiet": true,
+    "cpu_percent": 11.8,
+    "load_1m": 2.9,
+    "load_5m": 2.7,
+    "load_15m": 2.6,
+    "cpu_count_logical": 8,
+    "cpu_count_physical": 8,
+    "load_per_core": 0.362,
+    "ram_available_gb": 3.15,
+    "thresholds": {
+      "max_cpu_percent": 25.0,
+      "max_load_per_core": 0.75,
+      "min_available_ram_gb": 2.0
+    },
+    "reasons": [],
+    "remediation": [],
+    "sampled_at_utc": "2026-12-28T23:22:11Z"
+  },
+  "s3_network_rtt": {
+    "endpoint": "s3.us-east-1.amazonaws.com",
+    "connect_tls_ms": 126.44,
+    "warm_head_rtt_median_ms": 49.08,
+    "warm_head_rtt_min_ms": 43.27,
+    "warm_head_rtt_max_ms": 57.75,
+    "samples_ms": [
+      57.75,
+      51.51,
+      49.08,
+      46.36,
+      43.27
+    ],
+    "http_status": 403
+  },
+  "artifacts": {
+    "parquet_bytes": 278803548,
+    "parquet_footer_bytes": 216496,
+    "lance_total_bytes": 205285743,
+    "lance_file_count": 4,
+    "rows": 50000,
+    "num_cols": 1024,
+    "row_group_size": 65536,
+    "codec": "zstd",
+    "seed": 42
+  },
+  "csv_sha256": "caa8b1d8ad36718bef4d19ecfcf9761e4231167fcce441e463665afed4ba6d9f",
+  "experiment_id": "61848032"
+}

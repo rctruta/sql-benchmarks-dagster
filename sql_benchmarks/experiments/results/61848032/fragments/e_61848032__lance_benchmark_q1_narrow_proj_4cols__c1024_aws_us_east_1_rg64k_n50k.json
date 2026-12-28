@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "timestamp": "2026-12-28T23:22:11.014046+00:00",
+    "experiment_id": "61848032",
+    "engine": "lance",
+    "asset": "e_61848032__lance_benchmark_q1_narrow_proj_4cols",
+    "partition": "c1024_aws_us_east_1_rg64k_n50k"
+  },
+  "metrics": {
+    "duration_seconds": 0.5640373546630144,
+    "durations_raw": [
+      0.7105876244604588,
+      0.6673467494547367,
+      0.5761105008423328,
+      0.5428205002099276,
+      0.551964208483696,
+      0.5321476254612207
+    ],
+    "replication_factor": 6,
+    "peak_rss_bytes": 102781420,
+    "peak_rss_raw": [
+      100789125,
+      102519276,
+      103756595,
+      103043564,
+      102445875,
+      103609795
+    ],
+    "init_seconds": 0.3077094377949834,
+    "init_seconds_raw": [
+      0.3386083748191595,
+      0.28923141583800316,
+      0.31459716707468033,
+      0.30082170851528645,
+      0.3338275421410799,
+      0.3004702068865299
+    ],
+    "row_count": 2485,
+    "engine_version": "15.0.0",
+    "aws_region": "us-east-1",
+    "s3_warm_head_rtt_median_ms": 49.08,
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "paired_vs": {
+      "datafusion": {
+        "n_pairs": 6,
+        "median_ratio": 2.986872,
+        "ratios_raw": [
+          2.974449,
+          3.73312,
+          2.999295,
+          3.117836,
+          2.919433,
+          2.892587
+        ]
+      },
+      "duckdb_2_0": {
+        "n_pairs": 6,
+        "median_ratio": 2.410248,
+        "ratios_raw": [
+          1.684379,
+          2.456355,
+          2.43287,
+          1.161438,
+          2.387627,
+          2.451439
+        ]
+      }
+    }
+  },
+  "parameters": {
+    "num_cols": 1024,
+    "object_store.profile": "aws_us_east_1",
+    "row_group_size": 65536,
+    "rows": 50000
+  }
+}
