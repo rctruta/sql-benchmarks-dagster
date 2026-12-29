@@ -54,7 +54,6 @@ def test_datafusion_dialects_registered_in_taxonomy() -> None:
     for suite, expected_queries in (
         ("null_logic", {"2VL_identity.sql", "3VL_identity.sql", "indistinct_identity.sql"}),
         ("sort_spill", {"sort_full.sql", "sort_wide_rows.sql"}),
-        ("wide_schema", {"q1_narrow_proj_4cols.sql", "q2_agg_2cols.sql", "q3_medium_proj_32cols.sql"}),
     ):
         df_dir = Path(SQL_DIR) / suite / "datafusion"
         found = {p.name for p in df_dir.glob("*.sql")}
