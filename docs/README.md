@@ -5,6 +5,7 @@ Everything in `sqlbenchdag` is organized around one primitive: the **reproducibl
 ## Contents
 
 - **[Experiment Catalog (`docs/experiments.md`)](experiments.md)** — Auto-generated index of every published, sealed capsule in this repository (regenerated via `python scripts/tools/gen_experiment_catalog.py` and checked on every commit).
+- **[EC2 + Same-Region S3 Reproducibility Kit (`cloud/ec2/README.md`)](../cloud/ec2/README.md)** — Parameterized AWS `c7gd.2xlarge` bootstrap, IAM policy template, Pilot Gate, and full-matrix reproducers for Studies A (`c928f745`) and B (`47cc581c`).
 - **[Figures (`docs/figures/`)](figures/)** — Reproducible study charts derived directly from sealed capsule fragments.
 - **[FAQ (`FAQ.md`)](../FAQ.md)** — Design trade-offs: container management, synthetic vs. real Parquet datasets, indexing behavior, and cache isolation.
 - **[Agent Protocol (`AGENTS.md`)](../AGENTS.md)** — Progressive-disclosure MCP and REST API contract for autonomous agents.
