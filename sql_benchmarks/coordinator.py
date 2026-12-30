@@ -96,12 +96,26 @@ def _extract_failing_engine(captured: str) -> Optional[str]:
     prefix = matches[-1]
     return _ASSET_PREFIX_TO_ENGINE.get(prefix, prefix)
 from .utils.capsule_readme import write_capsule_readme
-from .utils.cube_export import write_capsule_cube
+from .utils.cube_export import (
+    collect_capsule_telemetry,
+    write_capsule_cube,
+    write_raw_runs_csv,
+)
 from .utils.hasher import generate_experiment_hash, generate_integrity_seal
 from .utils.host_quietness import evaluate_quietness_gate
 from .utils.common import copy_suite_queries
 from .utils.semantic_auditor import SemanticAuditor
 from .harness import IsolationHarness
+
+def select_pilot_partitions(keys: list, max_partitions: int = 2) -> list:
+    """Return boundary partitions (first + last, deduped) for a fast Pre-Commitment Pilot Gate."""
+    if not keys:
+        return [None]
+    if len(keys) <= max_partitions:
+        return list(keys)
+    picked = [keys[0], keys[-1]]
+    return list(dict.fromkeys(picked))
+
 
 class ExperimentCoordinator:
     """
@@ -116,11 +130,15 @@ class ExperimentCoordinator:
         headless: bool = False,
         allow_busy_host: bool = False,
         quiet_gate: Optional[str] = None,
+        pilot: bool = False,
+        resume: bool = False,
     ):
         self.target_yaml = target_yaml
         self.headless = headless
         self.allow_busy_host = bool(allow_busy_host)
         self.quiet_gate = quiet_gate
+        self.pilot = bool(pilot)
+        self.resume = bool(resume)
         self.config = None
         self.exp_id = None
         self._quietness_decision = None
@@ -167,21 +185,27 @@ class ExperimentCoordinator:
             self.config["meta"] = self.config.get("meta", {})
             self.config["meta"]["experiment_id"] = self.exp_id
             
-            # Check Registry: dispatch on three-way collision detection so a
-            # 32-bit hash collision (different config, same 8-char exp_id)
-            # can never silently return wrong results (TODO #5).
-            registry_status = check_registry(self.exp_id, self.config, CONFIG_ARCHIVE_DIR, results_dir=RESULTS_DIR)
-            if registry_status == "duplicate":
-                print(f"[INFO] SKIPPING: Experiment {self.exp_id} already exists in registry.")
-                return True
-            if registry_status == "collision":
+            # Check Registry (skipped in --pilot mode so pre-flight probes never block
+            # on or mutate the permanent experiment registry).
+            if not self.pilot:
+                registry_status = check_registry(self.exp_id, self.config, CONFIG_ARCHIVE_DIR, results_dir=RESULTS_DIR)
+                if registry_status == "duplicate":
+                    print(f"[INFO] SKIPPING: Experiment {self.exp_id} already exists in registry.")
+                    return True
+                if registry_status == "collision":
+                    print(
+                        f"[CRITICAL] Hash collision: experiment_id {self.exp_id} is "
+                        "already held by a different config. Refusing to run "
+                        "(would silently overwrite / mis-attribute results). "
+                        "See TODO.md #5."
+                    )
+                    return False
+            else:
+                self.config.setdefault("execution", {})["replication"] = 1
                 print(
-                    f"[CRITICAL] Hash collision: experiment_id {self.exp_id} is "
-                    "already held by a different config. Refusing to run "
-                    "(would silently overwrite / mis-attribute results). "
-                    "See TODO.md #5."
+                    f"[PILOT] Pre-Commitment Pilot Gate active for {self.exp_id}: "
+                    "replication=1 on boundary partitions (non-sealing)."
                 )
-                return False
                 
         except Exception as e:
             print(f"[REJECTED] Experiment contract failed validation: {e}")
@@ -219,7 +243,7 @@ class ExperimentCoordinator:
             yaml.dump(self.config, f, sort_keys=False)
         print(f"[INFO] active.yaml updated → experiment_id: {self.exp_id}")
 
-        harness = IsolationHarness(self.exp_id)
+        harness = IsolationHarness(self.exp_id, persistent_resume=self.resume and not self.pilot)
         redirects = harness.provision()
         os.environ.update(redirects)
 
@@ -246,11 +270,14 @@ class ExperimentCoordinator:
         except Exception as e:
             print(f"[WARN] could not write running marker for {self.exp_id}: {e}")
 
+        run_succeeded = False
         try:
             try:
                 # Prepare environment
                 local_env = os.environ.copy()
+                t_exec0 = time.perf_counter()
                 success, captured = self._execute_direct(local_env)
+                t_exec_elapsed = time.perf_counter() - t_exec0
 
                 if not success:
                     # Build the marker's `error` field: engine name (if the
@@ -268,8 +295,14 @@ class ExperimentCoordinator:
                         error_field,
                         _tail_lines(captured or "", 50),
                     )
-                    print(f"[FAILURE] Technical execution failed.")
+                    print("[FAILURE] Technical execution failed.")
                     return False
+
+                if self.pilot:
+                    run_succeeded = self._finalize_pilot(t_exec_elapsed)
+                    if run_succeeded:
+                        clear_running_marker(RESULTS_DIR, self.exp_id)
+                    return run_succeeded
 
                 # Phase 4: CODE-DRIFT GATE
                 # The Experiment ID was computed from the code at submission; if
@@ -281,13 +314,14 @@ class ExperimentCoordinator:
                         "drift",
                         "Code drift detected during execution: " + "; ".join(drift),
                     )
-                    print(f"[CRITICAL] Code drift detected during execution — results NOT committed:")
+                    print("[CRITICAL] Code drift detected during execution — results NOT committed:")
                     for d in drift:
                         print(f"           {d}")
                     return False
 
                 # Phase 5: FINAL VERIFICATION & REGISTRY
                 result = self._finalize_results()
+                run_succeeded = bool(result)
                 # Clear the running marker on successful finalize — the
                 # config archive now exists, `is_complete` becomes the
                 # authoritative signal, and a stale running marker would
@@ -308,7 +342,13 @@ class ExperimentCoordinator:
                 )
                 raise
         finally:
-            harness.cleanup()
+            if run_succeeded or not harness.persistent_resume:
+                harness.cleanup()
+            else:
+                print(
+                    f"[RESUME] Preserving partial scratchpad at {harness.scratchpad_root} "
+                    "— re-run with --resume to continue."
+                )
             # Belt-and-suspenders: if we exit via any non-happy path (failure
             # marker written, drift, coordinator_exception), the running
             # marker is now misleading — the run is no longer running. Clear
@@ -329,13 +369,29 @@ class ExperimentCoordinator:
         from .utils.common import generate_partition_keys
 
         matrix = self.config.get("execution", {}).get("matrix") or self.config.get("execution", {}).get("dimensions")
-        keys = generate_partition_keys(matrix)
+        all_keys = generate_partition_keys(matrix)
+        keys = select_pilot_partitions(all_keys) if self.pilot else (all_keys if all_keys else [None])
+
+        checkpoint_path = (
+            os.path.join(local_env["SCRATCHPAD_ROOT"], "completed_partitions.json")
+            if self.resume and local_env.get("SCRATCHPAD_ROOT")
+            else None
+        )
+        completed_set: set[str] = set()
+        if checkpoint_path:
+            try:
+                with open(checkpoint_path, "r", encoding="utf-8") as cfh:
+                    completed_set = set(json.load(cfh))
+            except (OSError, json.JSONDecodeError):
+                completed_set = set()
 
         overall_success = True
-        keys = keys if keys else [None]
         failed_output: Optional[str] = None
 
         for pk in keys:
+            if pk and pk in completed_set:
+                print(f"       -> [RESUME] Skipping completed partition: {pk}")
+                continue
             cmd = [sys.executable, "execute_run.py"]
             if pk:
                 print(f"       -> Partition: {pk}")
@@ -360,6 +416,10 @@ class ExperimentCoordinator:
                 overall_success = False
                 if failed_output is None:
                     failed_output = (p.stdout or "") + (p.stderr or "")
+            elif checkpoint_path and pk:
+                completed_set.add(pk)
+                with open(checkpoint_path, "w", encoding="utf-8") as cfh:
+                    json.dump(sorted(completed_set), cfh, indent=2)
 
         # Final Reporting
         cmd_report = [sys.executable, "execute_run.py", "--reporting"]
@@ -374,6 +434,48 @@ class ExperimentCoordinator:
 
         success = overall_success and p_report.returncode == 0
         return success, (None if success else failed_output)
+
+    def _finalize_pilot(self, pilot_elapsed_s: float) -> bool:
+        """Write non-sealing pilot gate artifacts + runtime estimate under `<exp_id>_pilot/`."""
+        from .utils.common import generate_partition_keys
+
+        scratchpad_results = os.environ.get("SB_RESULTS_DIR", RESULTS_DIR)
+        scratch_exp_folder = os.path.join(scratchpad_results, self.exp_id)
+        pilot_dest = os.path.join(RESULTS_DIR, f"{self.exp_id}_pilot")
+        if os.path.exists(pilot_dest):
+            shutil.rmtree(pilot_dest)
+        if os.path.isdir(scratch_exp_folder):
+            shutil.copytree(scratch_exp_folder, pilot_dest)
+        else:
+            os.makedirs(pilot_dest, exist_ok=True)
+
+        telemetry = collect_capsule_telemetry(pilot_dest)
+        matrix = (self.config.get("execution") or {}).get("matrix") or {}
+        total_partitions = max(1, len(generate_partition_keys(matrix)))
+        pilot_partitions = max(1, len(select_pilot_partitions(generate_partition_keys(matrix))))
+        orig_reps = int(
+            (yaml.safe_load(self._source_yaml or "{}").get("execution") or {}).get("replication", 1)
+        )
+        est_full_s = round(pilot_elapsed_s * (total_partitions / pilot_partitions) * orig_reps, 1)
+
+        summary = {
+            "experiment_id": self.exp_id,
+            "mode": "pilot",
+            "pilot_partitions": pilot_partitions,
+            "total_partitions": total_partitions,
+            "full_replications": orig_reps,
+            "pilot_elapsed_seconds": round(pilot_elapsed_s, 2),
+            "estimated_full_seconds": est_full_s,
+            **telemetry,
+        }
+        with open(os.path.join(pilot_dest, "pilot_report.json"), "w", encoding="utf-8") as fh:
+            json.dump(summary, fh, indent=2)
+        print(
+            f"[PILOT PASSED] {self.exp_id} ({pilot_partitions}/{total_partitions} boundary partitions, "
+            f"{pilot_elapsed_s:.1f}s elapsed, est. full run ~{est_full_s:.0f}s). "
+            f"Report: {pilot_dest}/pilot_report.json"
+        )
+        return True
 
     def _finalize_results(self) -> bool:
         """
@@ -431,6 +533,8 @@ class ExperimentCoordinator:
         }
         if self._quietness_decision is not None:
             metadata["host_quietness"] = self._quietness_decision.to_metadata_dict()
+        telemetry = collect_capsule_telemetry(scratch_exp_folder)
+        metadata.update(telemetry)
         with open(os.path.join(scratch_exp_folder, f"metadata_{self.exp_id}.json"), "w") as f:
             json.dump(metadata, f, indent=4)
 
@@ -506,10 +610,11 @@ class ExperimentCoordinator:
         # from source independently (see utils.common.copy_suite_queries).
         copy_suite_queries(canonical_exp_folder)
 
-        # 3.45 Render the Pydantic-validated capsule README.md and BenchPlot cube.json
-        # BEFORE sealing so both artifacts are covered by integrity.seal.
-        write_capsule_readme(canonical_exp_folder, include_pending_seal=True)
+        # 3.45 Export flat raw_runs.csv, validated BenchPlot cube.json, and canonical
+        # Pydantic README.md BEFORE sealing so every artifact is covered by integrity.seal.
+        write_raw_runs_csv(canonical_exp_folder)
         write_capsule_cube(canonical_exp_folder)
+        write_capsule_readme(canonical_exp_folder, include_pending_seal=True)
 
         # 3.5 Seal the capsule: aggregate hash over every file in the final
         # canonical folder (the seal itself excluded). verify_capsule.py

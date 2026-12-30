@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Reproduce Study A (capsule c928f745): Bluesky 1M-16M Parquet Variant on EC2 NVMe & S3.
+"""[ARCHIVED HISTORICAL REPRODUCER] Reproduce Study A (historical capsule c928f745).
 
-Supports both the mandatory Pre-Commitment Pilot Gate (``--mode pilot``) and the full
-576-run symmetric ABBA matrix (``--mode full``). Pass ``--dfv-bin`` to benchmark a custom
-``datafusion-variant`` commit/PR (for example, PR #225 / #199) against the sealed c928f745
-baseline.
+NOTE: New cloud runs should use the native declarative sqlbenchdag contract:
+  ``sqlbenchdag run sql_benchmarks/experiments/queue/study_a_ec2.yaml --pilot``
+  (or ``bash cloud/ec2/run_remote.sh <EC2_IP> <KEY> sql_benchmarks/experiments/queue/study_a_ec2.yaml``).
+This script is retained strictly for Tier-2 historical verification of capsule ``c928f745``.
 """
 
 from __future__ import annotations

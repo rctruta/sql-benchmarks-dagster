@@ -1,0 +1,70 @@
+meta:
+  name: "ClickBench hits (105 Real Columns): Parquet Row Groups vs Lance v2.2 (NVMe cold_os vs Same-Region S3)"
+  tier: verified
+  description: >-
+    Native sqlbenchdag contract for Study B: controlled 2x2 Format-vs-Engine study over
+    real ClickBench hits (105 heterogeneous columns, UTF-8 normalized per apache/datafusion#16591)
+    from 1M to 16M rows comparing DataFusion 56 (Parquet rg64k/rg256k/rg1m), DuckDB 2.0
+    (byte-identical external Parquet), and Lance 15 (Lance v2.2 native format) across
+    official ClickBench queries (q1, q9, q19, q20, q23) on true-cold local NVMe (cold_os)
+    and live same-region AWS S3 with ABBA interleaving, SHA-256 cross-engine parity,
+    verbatim EXPLAIN ANALYZE capture, physical Parquet layout audit, and sealed cube.json.
+
+dataset:
+  source: sql_benchmarks.plugins.data_sources.passthrough_parquet_loader
+  tables:
+    hits:
+      external_parquet: true
+      lance_storage_version: "2.2"
+      lance_compression: "zstd"
+      layout_assertions:
+        min_rows: 1000000
+        min_row_groups: 1
+  paths:
+    hits: "${SBD_CLICKBENCH_DIR}/hits_{scale}_{row_group}_zstd.parquet"
+
+definitions:
+  scale:
+    1m: 1m
+    4m: 4m
+    8m: 8m
+    16m: 16m
+  row_group:
+    rg64k: rg64k
+    rg256k: rg256k
+    rg1m: rg1m
+  object_store.mode:
+    nvme_cold: local
+    s3_same_region: s3
+
+execution:
+  test_suite: clickbench_hits
+  engines:
+    - datafusion
+    - duckdb_2_0
+    - lance
+  replication: 4
+  interleaved: true
+  interleave_strategy: abba
+  cache_mode: cold_os
+  parity: row_and_value
+  capture_explain: true
+  engine_params:
+    object_store:
+      bucket: "${SBD_S3_BUCKET}"
+      prefix: "study_b_native"
+      region: "us-east-1"
+      auto_upload: true
+  matrix:
+    object_store.mode:
+      - nvme_cold
+      - s3_same_region
+    scale:
+      - 1m
+      - 4m
+      - 8m
+      - 16m
+    row_group:
+      - rg64k
+      - rg256k
+      - rg1m

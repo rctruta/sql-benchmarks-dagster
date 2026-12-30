@@ -5,19 +5,23 @@
 # Environment overrides (all optional):
 #   DFV_COMMIT     datafusion-variant git rev to compile (default: dcb3870)
 #   DFV_REPO_URL   git URL for datafusion-variant (default: upstream GitHub)
+#   SBD_REPO_URL   git URL for sql-benchmarks-dagster (default: upstream GitHub)
+#   SBD_WORK_ROOT  mount/work root directory (default: /mnt/nvme)
 #   AWS_REGION     AWS region for temporary S3 bucket (default: us-east-1)
-#   BUCKET_PREFIX  S3 bucket prefix allowed by IAM role (default: sbd-study)
+#   BUCKET_PREFIX  S3 bucket prefix allowed by IAM role (default: sbd-study-a)
+#   SKIP_DFV_BUILD set to 1 to skip Rust dfv build (~90s bootstrap)
 #   AUTO_SHUTDOWN_MIN  Safety auto-terminate timer in minutes (default: 180)
 set -euo pipefail
 
 DFV_COMMIT="${DFV_COMMIT:-dcb3870}"
 DFV_REPO_URL="${DFV_REPO_URL:-https://github.com/datafusion-contrib/datafusion-variant.git}"
+SBD_REPO_URL="${SBD_REPO_URL:-https://github.com/rctruta/sql-benchmarks-dagster.git}"
 SKIP_DFV_BUILD="${SKIP_DFV_BUILD:-0}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
-BUCKET_PREFIX="${BUCKET_PREFIX:-sbd-study}"
+BUCKET_PREFIX="${BUCKET_PREFIX:-sbd-study-a}"
 AUTO_SHUTDOWN_MIN="${AUTO_SHUTDOWN_MIN:-180}"
 
-NVME_MOUNT="/mnt/nvme"
+NVME_MOUNT="${SBD_WORK_ROOT:-/mnt/nvme}"
 WORK_DIR="${NVME_MOUNT}/sbd_cloud"
 
 echo "=== [1/6] Arming ${AUTO_SHUTDOWN_MIN}-minute safety auto-terminate timer ==="
@@ -36,21 +40,21 @@ for dev in /dev/nvme*n1; do
 done
 
 if [ -z "$NVME_DEV" ]; then
-  echo "ERROR: No secondary local NVMe device found (root is ${ROOT_DISK}). Use a c7gd.* instance." >&2
-  lsblk >&2
-  exit 1
-fi
-
-echo "Found local NVMe instance store: ${NVME_DEV} (root disk: /dev/${ROOT_DISK})"
-if ! mountpoint -q "$NVME_MOUNT"; then
-  if [ -z "$(sudo blkid -s TYPE -o value "$NVME_DEV" 2>/dev/null || true)" ]; then
-    sudo mkfs.ext4 -F -m 0 "$NVME_DEV"
-  fi
+  echo "[INFO] No secondary local NVMe device found (root is /dev/${ROOT_DISK})."
+  echo "[INFO] Falling back to root volume at ${NVME_MOUNT} (fine for smoke/small runs; use c7gd.* for 16M+ NVMe studies)."
   sudo mkdir -p "$NVME_MOUNT"
-  sudo mount -o noatime "$NVME_DEV" "$NVME_MOUNT"
+else
+  echo "Found local NVMe instance store: ${NVME_DEV} (root disk: /dev/${ROOT_DISK})"
+  if ! mountpoint -q "$NVME_MOUNT"; then
+    if [ -z "$(sudo blkid -s TYPE -o value "$NVME_DEV" 2>/dev/null || true)" ]; then
+      sudo mkfs.ext4 -F -m 0 "$NVME_DEV"
+    fi
+    sudo mkdir -p "$NVME_MOUNT"
+    sudo mount -o noatime "$NVME_DEV" "$NVME_MOUNT"
+  fi
 fi
 sudo chown -R "$USER:$USER" "$NVME_MOUNT"
-mkdir -p "$WORK_DIR/study_a" "$WORK_DIR/study_b" "$NVME_MOUNT/cargo-target" "$NVME_MOUNT/tmp"
+mkdir -p "$WORK_DIR/sbd_data" "$NVME_MOUNT/cargo-target" "$NVME_MOUNT/tmp"
 df -h / "$NVME_MOUNT"
 
 echo "=== [3/6] Installing system tools (build-essential, awscli, uv, rustup) ==="
@@ -101,27 +105,31 @@ fi
 echo "=== [5/6] Syncing sql-benchmarks-dagster & isolated engine venvs ==="
 SBD_REPO="${NVME_MOUNT}/sql-benchmarks-dagster"
 if [ ! -d "$SBD_REPO/.git" ]; then
-  git clone https://github.com/rctruta/sql-benchmarks-dagster.git "$SBD_REPO"
+  git clone "$SBD_REPO_URL" "$SBD_REPO"
 fi
 git -C "$SBD_REPO" pull --ff-only --quiet || true
 (cd "$SBD_REPO" && uv sync --quiet)
 
-# Isolated prebuilt ARM64 venvs so each engine runs clean with zero uv startup tax
 DUCKDB2_VENV="${WORK_DIR}/duckdb2_venv"
 DF56_VENV="${WORK_DIR}/df56_venv"
 LANCE15_VENV="${WORK_DIR}/lance15_venv"
 
-uv venv "$DUCKDB2_VENV" --python 3.12 --clear --quiet
-uv pip install --python "${DUCKDB2_VENV}/bin/python" --quiet "duckdb==2.0.0"
-"${DUCKDB2_VENV}/bin/python" -c "import duckdb; con=duckdb.connect(); con.execute('INSTALL httpfs; LOAD httpfs;'); print('DuckDB:', duckdb.__version__)"
+if [ "$SKIP_DFV_BUILD" != "1" ]; then
+  # Isolated prebuilt ARM64 venvs for legacy reproduce_study_*.py scripts
+  uv venv "$DUCKDB2_VENV" --python 3.12 --clear --quiet
+  uv pip install --python "${DUCKDB2_VENV}/bin/python" --quiet "duckdb==2.0.0"
+  "${DUCKDB2_VENV}/bin/python" -c "import duckdb; con=duckdb.connect(); con.execute('INSTALL httpfs; LOAD httpfs;'); print('DuckDB:', duckdb.__version__)"
 
-uv venv "$DF56_VENV" --python 3.12 --clear --quiet
-uv pip install --python "${DF56_VENV}/bin/python" --quiet "datafusion==56.0.0" "pyarrow>=18.0.0"
-"${DF56_VENV}/bin/python" -c "import datafusion; print('DataFusion:', datafusion.__version__)"
+  uv venv "$DF56_VENV" --python 3.12 --clear --quiet
+  uv pip install --python "${DF56_VENV}/bin/python" --quiet "datafusion==56.0.0" "pyarrow>=18.0.0"
+  "${DF56_VENV}/bin/python" -c "import datafusion; print('DataFusion:', datafusion.__version__)"
 
-uv venv "$LANCE15_VENV" --python 3.12 --clear --quiet
-uv pip install --python "${LANCE15_VENV}/bin/python" --quiet "pylance==15.0.0" "pyarrow>=18.0.0"
-"${LANCE15_VENV}/bin/python" -c "import lance; print('Lance:', lance.__version__)"
+  uv venv "$LANCE15_VENV" --python 3.12 --clear --quiet
+  uv pip install --python "${LANCE15_VENV}/bin/python" --quiet "pylance==15.0.0" "pyarrow>=18.0.0"
+  "${LANCE15_VENV}/bin/python" -c "import lance; print('Lance:', lance.__version__)"
+else
+  echo "Skipping legacy standalone venvs (native sqlbenchdag manages isolated uv workers on demand)"
+fi
 
 echo "=== [6/6] Verifying IAM Instance Profile & writing env.sh ==="
 BUCKET_SUFFIX=$(date -u +%Y%m%d%H%M)-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -133,16 +141,12 @@ cat > "${WORK_DIR}/env.sh" <<EOF
 export PATH="\$HOME/.local/bin:\$HOME/.cargo/bin:\$PATH"
 export AWS_DEFAULT_REGION="${AWS_REGION}"
 export AWS_REGION="${AWS_REGION}"
+export SBD_WORK_ROOT="${NVME_MOUNT}"
 export SBD_CLOUD_DIR="${WORK_DIR}"
-export STUDY_A_DIR="${WORK_DIR}/study_a"
-export STUDY_B_DIR="${WORK_DIR}/study_b"
+export SBD_BUCKET_PREFIX="${BUCKET_PREFIX}"
 export SBD_STUDY_BUCKET="${S3_BUCKET}"
 export DFV_BIN="${DFV_BIN}"
 export DFV_COMMIT="${RESOLVED_DFV_COMMIT}"
-export DFV_BSKY_DIR="${WORK_DIR}/study_a/raw_bluesky"
-export DUCKDB2_PY="${DUCKDB2_VENV}/bin/python"
-export DF56_PY="${DF56_VENV}/bin/python"
-export LANCE15_PY="${LANCE15_VENV}/bin/python"
 export SBD_REPO="${SBD_REPO}"
 export TMPDIR="${NVME_MOUNT}/tmp"
 EOF

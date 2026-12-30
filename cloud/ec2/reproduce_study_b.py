@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Reproduce Study B (capsule 47cc581c): ClickBench hits 1M-16M (105 cols) on EC2 NVMe & S3.
+"""[ARCHIVED HISTORICAL REPRODUCER] Reproduce Study B (historical capsule 47cc581c).
 
-Implements the 2x2 Format-vs-Engine controlled factorial design:
-  - DataFusion 56 (Parquet rg64k/rg256k/rg1m) vs. Lance 15 (Lance v2.2) -> isolates format
-  - DataFusion 56 (Parquet) vs. DuckDB 2.0 (Parquet) on byte-identical files -> isolates engine
-
-Uses streaming OOM-safe PyArrow conversion (``binary -> utf8`` matching apache/datafusion#16591),
-Linux ``drop_caches`` cold disk eviction, child ``VmHWM`` Peak RSS, and mirrored-cyclic ABBA.
+NOTE: New cloud runs should use the native declarative sqlbenchdag contract:
+  ``sqlbenchdag run sql_benchmarks/experiments/queue/study_b_ec2.yaml --pilot``
+  (or ``bash cloud/ec2/run_remote.sh <EC2_IP> <KEY> sql_benchmarks/experiments/queue/study_b_ec2.yaml``).
+This script is retained strictly for Tier-2 historical verification of capsule ``47cc581c``.
 """
 
 from __future__ import annotations

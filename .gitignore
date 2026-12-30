@@ -93,6 +93,8 @@ ARTICLE_DRAFT.md
 architecture/
 # runtime-generated report output
 sql_benchmarks/experiments/reports/
+# locally pulled EC2 run capsules (copy verified capsules into results/ explicitly)
+ec2_capsules/
 # test cache
 .pytest_cache/
 audit.lock

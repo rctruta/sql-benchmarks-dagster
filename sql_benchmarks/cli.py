@@ -73,6 +73,8 @@ def _cmd_run(
     *,
     allow_busy_host: bool = False,
     quiet_gate: str | None = None,
+    pilot: bool = False,
+    resume: bool = False,
 ) -> int:
     from .coordinator import ExperimentCoordinator
 
@@ -89,6 +91,8 @@ def _cmd_run(
             headless=auto,
             allow_busy_host=allow_busy_host,
             quiet_gate=quiet_gate,
+            pilot=pilot,
+            resume=resume,
         )
         if not coordinator.run():
             overall_success = False
@@ -338,6 +342,16 @@ def main():
         action="store_true",
         help="Disable the pre-flight host quietness gate for this invocation",
     )
+    p_run.add_argument(
+        "--pilot",
+        action="store_true",
+        help="Run a non-sealing 1-rep Pre-Commitment Pilot Gate on boundary partitions with runtime estimate",
+    )
+    p_run.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip already-completed partitions from a previous interrupted run",
+    )
 
     p_hc = sub.add_parser(
         "host-check",
@@ -514,13 +528,15 @@ def main():
 
     args = parser.parse_args()
     if args.cmd == "run":
-        if args.allow_busy_host or args.no_quiet_gate:
+        if args.allow_busy_host or args.no_quiet_gate or args.pilot or args.resume:
             sys.exit(
                 _cmd_run(
                     args.target,
                     args.auto,
                     allow_busy_host=args.allow_busy_host,
                     quiet_gate="off" if args.no_quiet_gate else None,
+                    pilot=args.pilot,
+                    resume=args.resume,
                 )
             )
         sys.exit(_cmd_run(args.target, args.auto))

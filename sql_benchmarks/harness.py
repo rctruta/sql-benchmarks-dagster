@@ -11,14 +11,21 @@ class IsolationHarness:
     Redirects all file outputs to a scratchpad to prevent state contamination.
     """
     
-    def __init__(self, experiment_id: str):
+    def __init__(self, experiment_id: str, *, persistent_resume: bool = False):
         self.experiment_id = experiment_id
+        self.persistent_resume = bool(persistent_resume)
         self.scratchpad_root = None
         self._monitor = None
         
     def provision(self) -> dict:
-        """Creates the scratchpad and returns the redirection environment."""
-        self.scratchpad_root = tempfile.mkdtemp(prefix=f"sb_{self.experiment_id}_")
+        """Creates (or reuses when resuming) the scratchpad and returns redirection env."""
+        if self.persistent_resume:
+            self.scratchpad_root = os.path.join(
+                tempfile.gettempdir(), f"sb_resume_{self.experiment_id}"
+            )
+            os.makedirs(self.scratchpad_root, exist_ok=True)
+        else:
+            self.scratchpad_root = tempfile.mkdtemp(prefix=f"sb_{self.experiment_id}_")
         
         # Create standard layout inside scratchpad
         paths = {

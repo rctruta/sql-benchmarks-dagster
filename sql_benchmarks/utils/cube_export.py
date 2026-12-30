@@ -7,6 +7,7 @@ exploration and catalog indexing.
 """
 from __future__ import annotations
 
+import csv
 import datetime
 import json
 import logging
@@ -396,3 +397,156 @@ def write_capsule_cube(
         encoding="utf-8",
     )
     return dest
+
+
+def write_raw_runs_csv(
+    capsule_dir: str | Path,
+    *,
+    out_path: Optional[str | Path] = None,
+) -> Optional[Path]:
+    """Expand per-replication fragment arrays into a flat, sorted `raw_runs.csv`."""
+    cdir = Path(capsule_dir)
+    frag_dir = cdir / "fragments"
+    if not frag_dir.is_dir():
+        return None
+
+    rows: List[Dict[str, Any]] = []
+    extra_param_keys: set[str] = set()
+    for fpath in sorted(frag_dir.glob("*.json")):
+        try:
+            payload = json.loads(fpath.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        fmeta = payload.get("meta") or {}
+        metrics = payload.get("metrics") or {}
+        params = payload.get("parameters") or {}
+        raw_durs = metrics.get("durations_raw") or []
+        if not raw_durs:
+            continue
+        raw_inits = metrics.get("init_seconds_raw") or metrics.get("init_raw") or []
+        raw_rss = metrics.get("peak_rss_raw") or []
+        round_pos = metrics.get("round_positions") or []
+
+        scalar_params = {
+            str(k): v
+            for k, v in params.items()
+            if not isinstance(v, (dict, list)) and v is not None
+        }
+        extra_param_keys.update(scalar_params.keys())
+
+        for rep_idx, dur in enumerate(raw_durs):
+            rss_mb = None
+            if rep_idx < len(raw_rss) and raw_rss[rep_idx] is not None:
+                raw_r = float(raw_rss[rep_idx])
+                rss_mb = round(raw_r / (1024 * 1024), 2) if raw_r > 100_000 else round(raw_r, 2)
+            elif metrics.get("peak_rss_mb") is not None:
+                rss_mb = round(float(metrics["peak_rss_mb"]), 2)
+            elif metrics.get("peak_rss_bytes") is not None:
+                rss_mb = round(float(metrics["peak_rss_bytes"]) / (1024 * 1024), 2)
+
+            init_s = (
+                round(float(raw_inits[rep_idx]), 6)
+                if rep_idx < len(raw_inits) and raw_inits[rep_idx] is not None
+                else (
+                    round(float(metrics["init_seconds"]), 6)
+                    if metrics.get("init_seconds") is not None
+                    else None
+                )
+            )
+            row: Dict[str, Any] = {
+                "Asset": str(fmeta.get("asset") or ""),
+                "Partition": str(fmeta.get("partition") or ""),
+                "Engine": str(fmeta.get("engine") or ""),
+                "Replication": rep_idx + 1,
+                "Round_Position": round_pos[rep_idx] if rep_idx < len(round_pos) else "",
+                "Duration_Seconds": round(float(dur), 6),
+                "Init_Seconds": "" if init_s is None else init_s,
+                "Peak_RSS_MB": "" if rss_mb is None else rss_mb,
+                "Row_Count": "" if metrics.get("row_count") is None else metrics["row_count"],
+                "Result_Hash": "" if metrics.get("result_hash") is None else metrics["result_hash"],
+                "Cache_Mode": str(metrics.get("cache_mode") or ""),
+                "Storage_Mode": str(metrics.get("storage_mode") or ""),
+            }
+            for pk_name, pk_val in scalar_params.items():
+                if pk_name not in row:
+                    row[pk_name] = pk_val
+            rows.append(row)
+
+    if not rows:
+        return None
+
+    base_cols = [
+        "Asset",
+        "Partition",
+        "Engine",
+        "Replication",
+        "Round_Position",
+        "Duration_Seconds",
+        "Init_Seconds",
+        "Peak_RSS_MB",
+        "Row_Count",
+        "Result_Hash",
+        "Cache_Mode",
+        "Storage_Mode",
+    ]
+    extra_cols = sorted(k for k in extra_param_keys if k not in base_cols)
+    fieldnames = base_cols + extra_cols
+
+    rows.sort(key=lambda r: (r["Partition"], r["Asset"], r["Engine"], int(r["Replication"])))
+    dest = Path(out_path) if out_path is not None else (cdir / "raw_runs.csv")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    return dest
+
+
+def collect_capsule_telemetry(capsule_dir: str | Path) -> Dict[str, Any]:
+    """Collect isolated worker versions, S3 HEAD RTT, and physical Parquet layout audits."""
+    cdir = Path(capsule_dir)
+    worker_versions: Dict[str, str] = {}
+    s3_rtt_samples: List[float] = []
+    s3_bucket: Optional[str] = None
+    s3_region: Optional[str] = None
+
+    frag_dir = cdir / "fragments"
+    if frag_dir.is_dir():
+        for fpath in sorted(frag_dir.glob("*.json")):
+            try:
+                payload = json.loads(fpath.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            eng = str((payload.get("meta") or {}).get("engine") or "")
+            metrics = payload.get("metrics") or {}
+            for vkey in ("datafusion_version", "duckdb_version", "pylance_version"):
+                if metrics.get(vkey) and eng:
+                    worker_versions[eng] = str(metrics[vkey])
+            if metrics.get("s3_head_rtt_ms") is not None:
+                s3_rtt_samples.append(float(metrics["s3_head_rtt_ms"]))
+            if metrics.get("s3_bucket"):
+                s3_bucket = str(metrics["s3_bucket"])
+            if metrics.get("s3_region"):
+                s3_region = str(metrics["s3_region"])
+
+    physical_layout: List[Dict[str, Any]] = []
+    stats_dir = cdir / "data_stats"
+    if stats_dir.is_dir():
+        for lpath in sorted(stats_dir.glob("*.layout.json")):
+            try:
+                physical_layout.append(json.loads(lpath.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError):
+                continue
+
+    out: Dict[str, Any] = {}
+    if worker_versions:
+        out["worker_versions"] = dict(sorted(worker_versions.items()))
+    if s3_rtt_samples:
+        out["s3_head_rtt_ms"] = {
+            "median_ms": round(statistics.median(s3_rtt_samples), 2),
+            "bucket": s3_bucket,
+            "region": s3_region,
+        }
+    if physical_layout:
+        out["physical_layout"] = physical_layout
+    return out

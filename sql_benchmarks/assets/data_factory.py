@@ -1,7 +1,9 @@
+import json
 import os
 from dagster import asset, AssetExecutionContext
 from ..partitions import partitions_def, SCENARIO_CONFIG
-from ..constants import DATA_DIR
+from ..constants import DATA_DIR, RESULTS_DIR
+from ..utils.cloud_bench import inspect_parquet_layout
 from ..utils.common import load_context, get_data_dependencies, get_scoped_asset_name
 from ..utils.paths import safe_join
 
@@ -26,6 +28,53 @@ CTX = load_context()
 EXP_ID = CTX['meta'].get("experiment_id", "unknown")
 
 OUTPUT_DIR = os.path.join(DATA_DIR, "staging")
+
+def validate_layout_assertions(layout: dict, assertions: dict, label: str = "table") -> None:
+    """Enforce optional physical Parquet layout constraints before running benchmarks."""
+    if not isinstance(assertions, dict) or not assertions:
+        return
+    checks = (
+        ("min_rows", "num_rows", lambda v, bound: v >= bound),
+        ("max_rows", "num_rows", lambda v, bound: v <= bound),
+        ("min_row_groups", "num_row_groups", lambda v, bound: v >= bound),
+        ("max_row_groups", "num_row_groups", lambda v, bound: v <= bound),
+        ("max_footer_bytes", "footer_bytes", lambda v, bound: v <= bound),
+    )
+    for key, metric_key, pred in checks:
+        if key in assertions and assertions[key] is not None:
+            bound = int(assertions[key])
+            actual = int(layout[metric_key])
+            if not pred(actual, bound):
+                raise ValueError(
+                    f"PHYSICAL LAYOUT ASSERTION FAILED for {label}: "
+                    f"{metric_key}={actual} violated {key}={bound}"
+                )
+
+
+def _record_parquet_layout_audit(
+    target_path: str,
+    table_name: str,
+    partition_key: str,
+    table_def: dict | None,
+) -> None:
+    """Inspect staged Parquet physical layout, enforce assertions, and persist JSON."""
+    if not target_path.endswith(".parquet"):
+        return
+    try:
+        layout = inspect_parquet_layout(target_path)
+    except (FileNotFoundError, OSError):
+        return
+    layout["table"] = table_name
+    layout["partition"] = partition_key
+    assertions = (table_def or {}).get("layout_assertions") if isinstance(table_def, dict) else None
+    if assertions:
+        validate_layout_assertions(layout, assertions, label=f"{table_name}:{partition_key}")
+    stats_dir = os.path.join(RESULTS_DIR, EXP_ID, "data_stats")
+    os.makedirs(stats_dir, exist_ok=True)
+    out_path = os.path.join(stats_dir, f"{table_name}_{partition_key}.layout.json")
+    with open(out_path, "w", encoding="utf-8") as fh:
+        json.dump(layout, fh, indent=2, sort_keys=True)
+
 
 def make_data_asset(table_name):
 
@@ -61,13 +110,17 @@ def make_data_asset(table_name):
         os.makedirs(os.path.dirname(target_path), exist_ok=True)
 
         # 3. Call Plugin
-        return module.generate(
+        result = module.generate(
             context=context, 
             params=params, 
             table_name=table_name, 
             target_path=target_path, 
             dataset_config=CTX['dataset_config']
         )
+        # 4. Physical Parquet layout audit & optional fail-closed assertions
+        table_def = (CTX.get("table_defs") or {}).get(table_name)
+        _record_parquet_layout_audit(target_path, table_name, partition_key, table_def)
+        return result
     return _generator
 
 data_assets = [make_data_asset(t) for t in CTX['tables']]
