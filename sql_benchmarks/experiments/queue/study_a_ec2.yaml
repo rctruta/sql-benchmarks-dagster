@@ -1,0 +1,66 @@
+meta:
+  name: "Bluesky Parquet Variant Row-Group Scaling (NVMe cold_os vs Same-Region S3, n=4 ABBA)"
+  tier: verified
+  description: >-
+    Native sqlbenchdag contract for Study A: scales real ClickHouse JSONBench Bluesky
+    Parquet Variant files (zstd(3), 6-field sparse) from 1M to 16M rows across rg64k,
+    rg256k, and rg1m on true-cold local NVMe (cache_mode: cold_os) vs live same-region
+    AWS S3 across DataFusion Variant (dfv) and DuckDB 2.0 with symmetric ABBA interleaving,
+    row-count parity enforcement, verbatim EXPLAIN ANALYZE capture, physical Parquet layout
+    audit, and sealed BenchPlot cube.json export.
+
+dataset:
+  source: sql_benchmarks.plugins.data_sources.passthrough_parquet_loader
+  tables:
+    bluesky:
+      external_parquet: true
+      layout_assertions:
+        min_rows: 1000000
+        min_row_groups: 1
+  paths:
+    bluesky: "${SBD_BLUESKY_DIR}/bluesky_{scale}_{row_group}_zstd3_sparse.parquet"
+
+definitions:
+  scale:
+    1m: 1m
+    4m: 4m
+    8m: 8m
+    16m: 16m
+  row_group:
+    rg64k: rg64k
+    rg256k: rg256k
+    rg1m: rg1m
+  object_store.mode:
+    nvme_cold: local
+    s3_same_region: s3
+
+execution:
+  test_suite: variant_read
+  engines:
+    - dfv
+    - duckdb_2_0
+  replication: 4
+  interleaved: true
+  interleave_strategy: abba
+  cache_mode: cold_os
+  parity: row_count
+  capture_explain: true
+  engine_params:
+    object_store:
+      bucket: "${SBD_S3_BUCKET}"
+      prefix: "study_a_native"
+      region: "us-east-1"
+      auto_upload: true
+  matrix:
+    object_store.mode:
+      - nvme_cold
+      - s3_same_region
+    scale:
+      - 1m
+      - 4m
+      - 8m
+      - 16m
+    row_group:
+      - rg64k
+      - rg256k
+      - rg1m

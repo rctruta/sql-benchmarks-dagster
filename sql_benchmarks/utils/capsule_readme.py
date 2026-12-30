@@ -346,6 +346,12 @@ def _discover_artifacts(
             True,
         ),
         (
+            "cube.json",
+            "cube.json",
+            "Pydantic-validated BenchPlot interactive cube (`benchplot` schema v1.0)",
+            False,
+        ),
+        (
             "explain/",
             "explain/",
             "Verbatim engine `EXPLAIN ANALYZE` execution plans and scan metrics",

@@ -315,9 +315,9 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
     )
     if uses_object_store:
         tags["dagster/concurrency_key"] = "object_store_exclusive"
-    elif engine in ("postgres", "quack", "quack_pushdown", "quack_adbc", "quack_arrow", "postgres_transport", "datafusion", "dfv", "lance"):
-        # postgres_transport shares the one Postgres container (restarted for
-        # cold cache), so it must run single-lane like the other exclusive engines.
+    else:
+        # Every engine runs single-lane exclusive by default so any newly added
+        # engine adapter automatically avoids CPU/cache contention.
         tags["dagster/concurrency_key"] = f"{engine}_exclusive"
     tags["experiment_scope"] = "partitioned"
 

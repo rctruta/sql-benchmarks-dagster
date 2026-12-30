@@ -29,7 +29,11 @@ shift 3
 DO_BOOTSTRAP=0
 SKIP_DFV=0
 DO_TEARDOWN=0
+DO_PILOT=0
+DO_RESUME=0
 REMOTE_USER="${SBD_EC2_USER:-ubuntu}"
+WORK_ROOT="${SBD_WORK_ROOT:-/mnt/nvme}"
+BUCKET_PREFIX="${BUCKET_PREFIX:-}"
 LOCAL_OUT_BASE="${SBD_LOCAL_CAPSULE_DIR:-./ec2_capsules}"
 
 while [ "$#" -gt 0 ]; do
@@ -37,6 +41,8 @@ while [ "$#" -gt 0 ]; do
     --bootstrap) DO_BOOTSTRAP=1 ;;
     --skip-dfv)  SKIP_DFV=1 ;;
     --teardown)  DO_TEARDOWN=1 ;;
+    --pilot)     DO_PILOT=1 ;;
+    --resume)    DO_RESUME=1 ;;
     *)
       echo "Unknown option: $1" >&2
       exit 2
@@ -44,6 +50,14 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
+
+RUN_FLAGS="--auto"
+if [ "$DO_PILOT" -eq 1 ]; then
+  RUN_FLAGS="${RUN_FLAGS} --pilot"
+fi
+if [ "$DO_RESUME" -eq 1 ]; then
+  RUN_FLAGS="${RUN_FLAGS} --resume"
+fi
 
 if [ ! -f "$KEY" ]; then
   echo "ERROR: SSH key not found: $KEY" >&2
@@ -60,7 +74,8 @@ if [ "$DO_BOOTSTRAP" -eq 1 ]; then
   echo "=== [2/4] Bootstrapping EC2 host (SKIP_DFV_BUILD=${SKIP_DFV}) ==="
   ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "mkdir -p ~/sbd_bootstrap"
   scp "${SSH_OPTS[@]}" "${SCRIPT_DIR}/01_bootstrap.sh" "${REMOTE_USER}@${HOST}:~/sbd_bootstrap/01_bootstrap.sh"
-  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "SKIP_DFV_BUILD=${SKIP_DFV} bash ~/sbd_bootstrap/01_bootstrap.sh"
+  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" \
+    "SBD_WORK_ROOT='${WORK_ROOT}' BUCKET_PREFIX='${BUCKET_PREFIX:-sbd-study-a}' SKIP_DFV_BUILD=${SKIP_DFV} bash ~/sbd_bootstrap/01_bootstrap.sh"
 else
   echo "=== [2/4] Skipping bootstrap (pass --bootstrap on a fresh instance) ==="
 fi
@@ -68,9 +83,14 @@ fi
 echo "=== [3/4] Running native sqlbenchdag on EC2 (${YAML_REL}) ==="
 REMOTE_OUT=$(ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "bash -s" <<EOF
 set -euo pipefail
-source /mnt/nvme/sbd_cloud/env.sh
+source "${WORK_ROOT}/sbd_cloud/env.sh"
+if [ -n "${BUCKET_PREFIX}" ]; then
+  SUFFIX=\$(date -u +%Y%m%d%H%M)-\$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  export SBD_STUDY_BUCKET="${BUCKET_PREFIX}-\${SUFFIX}"
+  export SBD_BUCKET_PREFIX="${BUCKET_PREFIX}"
+fi
 export SBD_S3_BUCKET="\${SBD_STUDY_BUCKET}"
-export SB_DATA_DIR="/mnt/nvme/sbd_cloud/sbd_data"
+export SB_DATA_DIR="\${SBD_CLOUD_DIR}/sbd_data"
 mkdir -p "\$SB_DATA_DIR"
 
 cd "\$SBD_REPO"
@@ -91,14 +111,22 @@ cfg = canonicalize(yaml.safe_load(open(sys.argv[1], encoding="utf-8")))
 print(generate_experiment_hash(cfg, "."))
 ' "${YAML_REL}")
 
-uv run sqlbenchdag run "${YAML_REL}" --auto 1>&2
-echo "SBD_CAPSULE_ID=\$EXP_ID"
+uv run sqlbenchdag run "${YAML_REL}" ${RUN_FLAGS} 1>&2
+if [ "${DO_PILOT}" -eq 1 ]; then
+  echo "SBD_CAPSULE_ID=\${EXP_ID}_pilot"
+else
+  echo "SBD_CAPSULE_ID=\$EXP_ID"
+fi
+echo "SBD_REMOTE_REPO=\$SBD_REPO"
+echo "SBD_ACTIVE_BUCKET=\$SBD_S3_BUCKET"
 EOF
 )
 
 CAPSULE_ID=$(printf '%s\n' "$REMOTE_OUT" | awk -F= '/^SBD_CAPSULE_ID=/{print $2}' | tail -n 1)
-if [ -z "$CAPSULE_ID" ]; then
-  echo "ERROR: Could not determine remote capsule ID." >&2
+REMOTE_REPO=$(printf '%s\n' "$REMOTE_OUT" | awk -F= '/^SBD_REMOTE_REPO=/{print $2}' | tail -n 1)
+ACTIVE_BUCKET=$(printf '%s\n' "$REMOTE_OUT" | awk -F= '/^SBD_ACTIVE_BUCKET=/{print $2}' | tail -n 1)
+if [ -z "$CAPSULE_ID" ] || [ -z "$REMOTE_REPO" ]; then
+  echo "ERROR: Could not determine remote capsule ID or repo path." >&2
   exit 1
 fi
 
@@ -106,23 +134,27 @@ echo "=== [4/4] Pulling sealed capsule ${CAPSULE_ID} back locally & verifying ==
 mkdir -p "$LOCAL_OUT_BASE"
 rm -rf "${LOCAL_OUT_BASE:?}/${CAPSULE_ID}"
 scp -r "${SSH_OPTS[@]}" \
-  "${REMOTE_USER}@${HOST}:/mnt/nvme/sql-benchmarks-dagster/sql_benchmarks/experiments/results/${CAPSULE_ID}" \
+  "${REMOTE_USER}@${HOST}:${REMOTE_REPO}/sql_benchmarks/experiments/results/${CAPSULE_ID}" \
   "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
 
-if command -v uv >/dev/null 2>&1; then
-  uv run sqlbenchdag verify "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+if [ "$DO_PILOT" -eq 0 ]; then
+  if command -v uv >/dev/null 2>&1; then
+    uv run sqlbenchdag verify "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+  else
+    python3 -m sql_benchmarks.cli verify "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+  fi
 else
-  python3 -m sql_benchmarks.cli verify "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+  echo "[PILOT] Non-sealing pilot report pulled to ${LOCAL_OUT_BASE}/${CAPSULE_ID}/pilot_report.json"
 fi
 
 if [ "$DO_TEARDOWN" -eq 1 ]; then
-  echo "=== [Teardown] Deleting temporary S3 bucket on EC2 ==="
-  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "bash -s" <<'EOF'
+  echo "=== [Teardown] Deleting temporary S3 bucket s3://${ACTIVE_BUCKET} on EC2 ==="
+  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "bash -s" <<EOF
 set -euo pipefail
-source /mnt/nvme/sbd_cloud/env.sh
-aws s3 rb "s3://${SBD_STUDY_BUCKET}" --force
+source "${WORK_ROOT}/sbd_cloud/env.sh"
+aws s3 rb "s3://${ACTIVE_BUCKET}" --force
 echo "Remaining matching buckets:"
-aws s3 ls | grep -E "sbd-study" || echo "  (none — \$0.00 S3 storage)"
+aws s3 ls | grep -E "\${SBD_BUCKET_PREFIX:-sbd-study}" || echo "  (none — \$0.00 S3 storage)"
 EOF
 fi
 

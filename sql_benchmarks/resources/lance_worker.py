@@ -293,9 +293,22 @@ def cmd_query(args: argparse.Namespace) -> None:
             explain_text = f"LANCE_TAKE table={tbl_name} spec={json.dumps(take_spec, sort_keys=True)}"
         else:
             clean_sql = sql.rstrip().rstrip(";").strip()
-            q = ds.sql(clean_sql).table_name(tbl_name).build()
-            explain_fn = getattr(q, "explain_plan", None)
-            explain_text = str(explain_fn(verbose=True)) if callable(explain_fn) else str(q)
+            exp_tbl = (
+                ds.sql(f"EXPLAIN ANALYZE {clean_sql}")
+                .table_name(tbl_name)
+                .build()
+                .to_stream_reader()
+                .read_all()
+            )
+            lines: list[str] = []
+            for row in exp_tbl.to_pylist():
+                ptype = row.get("plan_type")
+                plan = row.get("plan")
+                if ptype and plan:
+                    lines.append(f"{ptype}:\n{plan}")
+                else:
+                    lines.append(" | ".join(str(v) for v in row.values()))
+            explain_text = "\n\n".join(lines)
         print(
             json.dumps(
                 {
