@@ -1,0 +1,47 @@
+meta:
+  name: "ClickBench hits (105 Real Columns): Parquet Row Groups vs Lance v2.2 (NVMe Cold vs Same-Region S3, n=4 ABBA)"
+  tier: verified
+  experiment_id: 47cc581c
+  description: >
+    Dedicated AWS c7gd.2xlarge (8 vCPU Graviton3 ARM64, 15.3 GiB RAM, 474 GB local NVMe,
+    us-east-1) controlled 2-axis study over real ClickBench hits (105 heterogeneous columns,
+    hits_0..hits_15, 1M to 16M rows, UTF-8 normalized per apache/datafusion#16591).
+    Compares DataFusion 56.0.0 (Parquet rg64k/rg256k/rg1m), DuckDB 2.0.0 (byte-identical
+    external Parquet), and Lance 15.0.0 (Lance v2.2 native format) across 5 official
+    ClickBench queries (q1, q9, q19, q20, q23 SELECT *) on true-cold local NVMe
+    (drop_caches) and live same-region AWS S3 (9.51 ms warm HEAD RTT). 1,120 runs
+    (280 cells x n=4 mirrored-cyclic ABBA), 100% row+value parity, exact child VmHWM RSS.
+dataset:
+  source: sql_benchmarks.plugins.data_sources.passthrough_parquet_loader
+  tables:
+    hits:
+      external_parquet: true
+  paths:
+    hits: "hits_{scale}_{layout}_zstd.parquet"
+definitions:
+  arm:
+    nvme_cold: nvme_cold
+    s3_same_region: s3_same_region
+  scale:
+    1m: 1m
+    4m: 4m
+    8m: 8m
+    16m: 16m
+  layout:
+    rg64k: rg64k
+    rg256k: rg256k
+    rg1m: rg1m
+    lance_v2: lance_v2
+execution:
+  test_suite: clickbench_hits
+  replication: 4
+  interleaved: true
+  interleave_strategy: abba
+  engines:
+    - datafusion
+    - duckdb_2_0
+    - lance
+  matrix:
+    arm: [nvme_cold, s3_same_region]
+    scale: [1m, 4m, 8m, 16m]
+    layout: [rg64k, rg256k, rg1m, lance_v2]

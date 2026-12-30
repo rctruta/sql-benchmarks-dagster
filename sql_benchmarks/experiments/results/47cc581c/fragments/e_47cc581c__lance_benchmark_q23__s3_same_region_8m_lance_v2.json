@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T00:50:12.870722+00:00",
+    "experiment_id": "47cc581c",
+    "engine": "lance",
+    "asset": "e_47cc581c__lance_benchmark_q23",
+    "partition": "s3_same_region_8m_lance_v2"
+  },
+  "metrics": {
+    "duration_seconds": 2.428947,
+    "durations_raw": [
+      2.808248,
+      2.41224,
+      2.419305,
+      2.438588
+    ],
+    "init_seconds": 0.096135,
+    "init_raw": [
+      0.108893,
+      0.094921,
+      0.097093,
+      0.095177
+    ],
+    "peak_rss_mb": 935.48,
+    "peak_rss_raw": [
+      940.05,
+      930.2,
+      930.91,
+      972.34
+    ],
+    "replication_factor": 4,
+    "interleaved": true,
+    "interleave_strategy": "mirrored_cyclic_abba",
+    "row_count": 10,
+    "scalar_value": null
+  },
+  "parameters": {
+    "arm": "s3_same_region",
+    "scale": "8m",
+    "layout": "lance_v2",
+    "num_rows": 8000000,
+    "num_rgs_or_frags": 8,
+    "size_bytes": 1901134816,
+    "footer_bytes": 0
+  }
+}

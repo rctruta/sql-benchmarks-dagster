@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T00:50:12.870722+00:00",
+    "experiment_id": "47cc581c",
+    "engine": "lance",
+    "asset": "e_47cc581c__lance_benchmark_q23",
+    "partition": "nvme_cold_8m_lance_v2"
+  },
+  "metrics": {
+    "duration_seconds": 1.344367,
+    "durations_raw": [
+      1.352946,
+      1.321312,
+      1.411361,
+      1.335789
+    ],
+    "init_seconds": 0.038697,
+    "init_raw": [
+      0.038007,
+      0.039462,
+      0.038305,
+      0.039089
+    ],
+    "peak_rss_mb": 967.99,
+    "peak_rss_raw": [
+      971.67,
+      1071.13,
+      948.79,
+      964.31
+    ],
+    "replication_factor": 4,
+    "interleaved": true,
+    "interleave_strategy": "mirrored_cyclic_abba",
+    "row_count": 10,
+    "scalar_value": null
+  },
+  "parameters": {
+    "arm": "nvme_cold",
+    "scale": "8m",
+    "layout": "lance_v2",
+    "num_rows": 8000000,
+    "num_rgs_or_frags": 8,
+    "size_bytes": 1901134816,
+    "footer_bytes": 0
+  }
+}

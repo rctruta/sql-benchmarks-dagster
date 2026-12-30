@@ -29,6 +29,7 @@ categories:
 suites:
   acid_test:        [cross-engine, transactional]
   analytical_wall:  [analytical, scaling]
+  clickbench_hits:  [analytical, columnar, cross-engine, transport]
   group_by:         [analytical]
   hypergraph:       [recursion, join]
   joins:            [join, cross-engine]

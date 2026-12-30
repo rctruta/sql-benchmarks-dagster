@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T00:50:12.870722+00:00",
+    "experiment_id": "47cc581c",
+    "engine": "datafusion",
+    "asset": "e_47cc581c__datafusion_benchmark_q19",
+    "partition": "s3_same_region_4m_rg1m"
+  },
+  "metrics": {
+    "duration_seconds": 0.067756,
+    "durations_raw": [
+      0.06392,
+      0.063621,
+      0.080265,
+      0.071592
+    ],
+    "init_seconds": 0.146458,
+    "init_raw": [
+      0.147838,
+      0.145077,
+      0.127528,
+      0.156113
+    ],
+    "peak_rss_mb": 172.79,
+    "peak_rss_raw": [
+      177.17,
+      174.69,
+      170.89,
+      168.82
+    ],
+    "replication_factor": 4,
+    "interleaved": true,
+    "interleave_strategy": "mirrored_cyclic_abba",
+    "row_count": 0,
+    "scalar_value": null
+  },
+  "parameters": {
+    "arm": "s3_same_region",
+    "scale": "4m",
+    "layout": "rg1m",
+    "num_rows": 4000000,
+    "num_rgs_or_frags": 4,
+    "size_bytes": 495850749,
+    "footer_bytes": 65882
+  }
+}
