@@ -70,6 +70,7 @@ dependencies = [
     "adbc-driver-manager==1.11.0",
     "adbc-driver-postgresql==1.11.0",
     "connectorx==0.4.5",
+    "benchplot>=0.1.0",
 ]
 
 [project.optional-dependencies]
