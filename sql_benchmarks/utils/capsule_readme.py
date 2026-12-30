@@ -164,6 +164,8 @@ class CapsuleCard(BaseModel):
     engine_params: Dict[str, str] = Field(default_factory=dict)
     environment: CapsuleEnvironment
     host_quietness_summary: Optional[str] = None
+    s3_rtt_summary: Optional[str] = None
+    cloud_reproduce_doc: Optional[str] = None
     results: List[CapsuleResultRow] = Field(default_factory=list)
     max_summary_rows: int = Field(default=DEFAULT_MAX_SUMMARY_ROWS, ge=1)
     artifacts: List[CapsuleArtifactLink] = Field(default_factory=list)
@@ -332,9 +334,21 @@ def _discover_artifacts(
             False,
         ),
         (
+            "raw_runs.csv",
+            "raw_runs.csv",
+            "Per-replication raw execution log across all runs",
+            False,
+        ),
+        (
             "fragments/",
             "fragments/",
             "Raw per-(engine, query, partition) JSON fragments with per-replication timings",
+            True,
+        ),
+        (
+            "explain/",
+            "explain/",
+            "Verbatim engine `EXPLAIN ANALYZE` execution plans and scan metrics",
             True,
         ),
         (
@@ -430,8 +444,8 @@ def build_capsule_card(
         os=raw_env.get("os"),
         machine=raw_env.get("machine"),
         cpu_count_physical=raw_env.get("cpu_count_physical"),
-        cpu_count_logical=raw_env.get("cpu_count_logical"),
-        ram_total_gb=raw_env.get("ram_total_gb"),
+        cpu_count_logical=raw_env.get("cpu_count_logical") or raw_env.get("cpus"),
+        ram_total_gb=raw_env.get("ram_total_gb") if raw_env.get("ram_total_gb") is not None else raw_env.get("ram_gb"),
         python=raw_env.get("python"),
         duckdb=raw_env.get("duckdb"),
         dagster=raw_env.get("dagster"),
@@ -483,6 +497,27 @@ def build_capsule_card(
         include_pending_seal=include_pending_seal,
     )
 
+    hq_summary = _format_host_quietness(run_meta.get("host_quietness"))
+    if hq_summary is None:
+        hq_before = _format_host_quietness(run_meta.get("host_quietness_before"))
+        hq_after = _format_host_quietness(run_meta.get("host_quietness_after"))
+        if hq_before and hq_after:
+            hq_summary = f"before: {hq_before} · after: {hq_after}"
+        else:
+            hq_summary = hq_before or hq_after
+
+    s3_info = run_meta.get("s3_info")
+    s3_rtt_summary: Optional[str] = None
+    cloud_reproduce_doc: Optional[str] = None
+    if isinstance(s3_info, dict) and s3_info.get("warm_head_rtt_median_ms") is not None:
+        reg = _sanitize_cell(s3_info.get("region") or "us-east-1")
+        rtt = float(s3_info["warm_head_rtt_median_ms"])
+        s3_rtt_summary = f"`{reg}` · warm HEAD RTT median `{rtt:.2f} ms`"
+        cloud_reproduce_doc = "../../../../cloud/ec2/README.md"
+
+    ts_raw = run_meta.get("timestamp") or run_meta.get("timestamp_utc")
+    default_gen = "sqlbenchdag (ec2-c7gd.2xlarge)" if s3_rtt_summary else "sqlbenchdag"
+
     return CapsuleCard(
         experiment_id=exp_id,
         name=_sanitize_cell(raw_name),
@@ -492,15 +527,17 @@ def build_capsule_card(
         engines=engines,
         replication=replication,
         partition_count=partition_count,
-        run_timestamp_utc=_format_utc_timestamp(run_meta.get("timestamp")),
-        generator=_sanitize_cell(run_meta.get("generator") or "sqlbenchdag"),
+        run_timestamp_utc=_format_utc_timestamp(ts_raw),
+        generator=_sanitize_cell(run_meta.get("generator") or default_gen),
         dataset_source=_sanitize_cell(dataset_cfg["source"]) if dataset_cfg.get("source") else None,
         external_parquet=_extract_external_parquet(dataset_cfg),
         dataset_seed=dataset_seed,
         matrix_dimensions=matrix_dimensions,
         engine_params=engine_params,
         environment=env,
-        host_quietness_summary=_format_host_quietness(run_meta.get("host_quietness")),
+        host_quietness_summary=hq_summary,
+        s3_rtt_summary=s3_rtt_summary,
+        cloud_reproduce_doc=cloud_reproduce_doc,
         results=results,
         max_summary_rows=max_summary_rows,
         artifacts=artifacts,

@@ -44,6 +44,9 @@
 {% endfor %}
 {% endif %}
 - **Environment:** {{ card.environment_summary }}
+{% if card.s3_rtt_summary %}
+- **Cloud Object Store:** {{ card.s3_rtt_summary }}
+{% endif %}
 {% if card.host_quietness_summary %}
 - **Host quietness:** {{ card.host_quietness_summary }}
 {% endif %}
@@ -94,6 +97,11 @@ Verify this capsule's byte-level SHA-256 integrity seal (and OpenTimestamps proo
 sqlbench verify {{ card.experiment_id }}
 ```
 
+{% if card.cloud_reproduce_doc %}
+### Reproduce (re-run this cloud EC2 + S3 experiment)
+
+See the parameterized AWS EC2 runner kit in [`cloud/ec2/README.md`]({{ card.cloud_reproduce_doc }}) for IAM setup, upfront wall-clock/cost budgets, Pilot Gate, and single-command full-matrix reproduction.
+{% else %}
 ### Reproduce (re-run this experiment locally)
 
 ```bash
@@ -102,3 +110,4 @@ cd sql-benchmarks-dagster
 ./setup.sh && source .venv/bin/activate
 ./run.sh sql_benchmarks/experiments/results/{{ card.experiment_id }}/experiment_config.yaml --auto
 ```
+{% endif %}

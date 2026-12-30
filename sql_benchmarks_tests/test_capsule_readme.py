@@ -178,3 +178,23 @@ def test_capsule_readme_is_sealed_inside_integrity_seal(tmp_path: Path) -> None:
     # Tampering with README.md invalidates the seal
     readme_path.write_text(readme_path.read_text(encoding="utf-8") + "\ntampered\n", encoding="utf-8")
     assert generate_integrity_seal(str(cap)) != seal_before
+
+
+def test_cloud_capsules_build_canonical_readme_cards() -> None:
+    results_root = Path(__file__).resolve().parent.parent / "sql_benchmarks" / "experiments" / "results"
+    for cid, expected_rows, has_explain in (("c928f745", 144, True), ("47cc581c", 280, False)):
+        cdir = results_root / cid
+        card = build_capsule_card(cdir)
+        assert card.experiment_id == cid
+        assert card.total_result_rows == expected_rows
+        assert card.s3_rtt_summary is not None
+        assert card.cloud_reproduce_doc is not None
+        assert card.host_quietness_summary is not None
+        assert card.environment.cpu_count_logical == 8
+        assert card.environment.ram_total_gb == pytest.approx(15.3)
+        labels = {a.label for a in card.artifacts}
+        assert "raw_runs.csv" in labels
+        assert ("explain/" in labels) is has_explain
+        rendered = render_capsule_readme(card)
+        assert "<!-- Generated automatically by sqlbenchdag" in rendered
+        assert (cdir / "README.md").read_text(encoding="utf-8") == rendered
