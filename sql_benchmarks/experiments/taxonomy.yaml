@@ -41,6 +41,7 @@ suites:
   recursive_graph:  [recursion, join]
   security:         [security]
   selectivity:      [selectivity, join]
+  smoke_cloud:      [analytical, columnar, cross-engine, transport]
   sort_spill:       [memory]
   tpch:             [analytical, cross-engine, join]
   transport:        [transport]

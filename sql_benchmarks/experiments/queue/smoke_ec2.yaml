@@ -1,0 +1,63 @@
+meta:
+  name: "EC2 Cloud Smoke Test (NVMe cold_os vs Same-Region S3, 3 Engines, ABBA + Parity + EXPLAIN)"
+  tier: verified
+  description: >-
+    Fast end-to-end cloud smoke test verifying native sqlbenchdag execution on Linux EC2:
+    local NVMe true-cold page-cache eviction (cache_mode: cold_os) vs live same-region AWS S3
+    auto-upload/read across DataFusion 56, DuckDB 2.0, and Lance 15 with ABBA interleaving,
+    exact SHA-256 cross-engine result parity, Linux VmHWM Peak RSS, verbatim EXPLAIN ANALYZE
+    capture, BenchPlot cube.json export, and SHA-256 capsule sealing.
+
+dataset:
+  source: sql_benchmarks.plugins.data_sources.declarative_gen
+  seed: 42
+  tables:
+    smoke_data:
+      rows: rows
+      external_parquet: true
+      columns:
+        - name: id
+          provider: sequence
+          primary_key: true
+        - name: region
+          provider: choice
+          options: ["North", "South", "East", "West"]
+        - name: category
+          provider: choice
+          options: ["A", "B", "C", "D"]
+        - name: amount
+          provider: random_int
+          min: 1
+          max: 1000
+
+definitions:
+  rows:
+    smoke_50k: 50000
+  object_store.mode:
+    nvme_cold: local
+    s3_same_region: s3
+
+execution:
+  test_suite: smoke_cloud
+  engines:
+    - datafusion
+    - duckdb_2_0
+    - lance
+  replication: 2
+  interleaved: true
+  interleave_strategy: abba
+  cache_mode: cold_os
+  parity: row_and_value
+  capture_explain: true
+  engine_params:
+    object_store:
+      bucket: "${SBD_S3_BUCKET}"
+      prefix: "smoke_ec2"
+      region: "us-east-1"
+      auto_upload: true
+  matrix:
+    rows:
+      - smoke_50k
+    object_store.mode:
+      - nvme_cold
+      - s3_same_region

@@ -12,6 +12,7 @@ set -euo pipefail
 
 DFV_COMMIT="${DFV_COMMIT:-dcb3870}"
 DFV_REPO_URL="${DFV_REPO_URL:-https://github.com/datafusion-contrib/datafusion-variant.git}"
+SKIP_DFV_BUILD="${SKIP_DFV_BUILD:-0}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
 BUCKET_PREFIX="${BUCKET_PREFIX:-sbd-study}"
 AUTO_SHUTDOWN_MIN="${AUTO_SHUTDOWN_MIN:-180}"
@@ -70,26 +71,32 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
-if ! command -v cargo >/dev/null 2>&1; then
-  curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
-fi
-# shellcheck disable=SC1091
-source "$HOME/.cargo/env"
+DFV_BIN=""
+RESOLVED_DFV_COMMIT="skipped"
+if [ "$SKIP_DFV_BUILD" != "1" ]; then
+  if ! command -v cargo >/dev/null 2>&1; then
+    curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+  fi
+  # shellcheck disable=SC1091
+  source "$HOME/.cargo/env"
 
-echo "=== [4/6] Cloning & building release dfv @ ${DFV_COMMIT} (~10-14 min on c7gd.2xlarge) ==="
-DFV_REPO="${NVME_MOUNT}/datafusion-variant"
-if [ ! -d "$DFV_REPO/.git" ]; then
-  git clone "$DFV_REPO_URL" "$DFV_REPO"
-fi
-git -C "$DFV_REPO" fetch origin --quiet
-git -C "$DFV_REPO" checkout --detach "$DFV_COMMIT"
-RESOLVED_DFV_COMMIT=$(git -C "$DFV_REPO" rev-parse HEAD)
-echo "Pinned datafusion-variant HEAD: ${RESOLVED_DFV_COMMIT}"
+  echo "=== [4/6] Cloning & building release dfv @ ${DFV_COMMIT} (~10-14 min on c7gd.2xlarge) ==="
+  DFV_REPO="${NVME_MOUNT}/datafusion-variant"
+  if [ ! -d "$DFV_REPO/.git" ]; then
+    git clone "$DFV_REPO_URL" "$DFV_REPO"
+  fi
+  git -C "$DFV_REPO" fetch origin --quiet
+  git -C "$DFV_REPO" checkout --detach "$DFV_COMMIT"
+  RESOLVED_DFV_COMMIT=$(git -C "$DFV_REPO" rev-parse HEAD)
+  echo "Pinned datafusion-variant HEAD: ${RESOLVED_DFV_COMMIT}"
 
-CARGO_TARGET_DIR="${NVME_MOUNT}/cargo-target" cargo build \
-  --manifest-path "$DFV_REPO/Cargo.toml" --release --bin dfv
-DFV_BIN="${NVME_MOUNT}/cargo-target/release/dfv"
-"$DFV_BIN" --version
+  CARGO_TARGET_DIR="${NVME_MOUNT}/cargo-target" cargo build \
+    --manifest-path "$DFV_REPO/Cargo.toml" --release --bin dfv
+  DFV_BIN="${NVME_MOUNT}/cargo-target/release/dfv"
+  "$DFV_BIN" --version
+else
+  echo "=== [4/6] Skipping Rust dfv build (SKIP_DFV_BUILD=1) ==="
+fi
 
 echo "=== [5/6] Syncing sql-benchmarks-dagster & isolated engine venvs ==="
 SBD_REPO="${NVME_MOUNT}/sql-benchmarks-dagster"

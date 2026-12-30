@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# run_remote.sh — Single-terminal Mac/local launcher for native sqlbenchdag EC2 runs.
+#
+# Runs completely from your local terminal (no jumping back and forth to SSH):
+#   1. Optionally bootstraps the EC2 host via 01_bootstrap.sh (--bootstrap [--skip-dfv])
+#   2. Syncs sql-benchmarks-dagster on EC2 and creates the temporary S3 bucket
+#   3. Executes `uv run sqlbenchdag run <yaml> --auto` on EC2, streaming live output
+#   4. Copies the sealed capsule back to ./ec2_capsules/<exp_id>/ and runs `sqlbenchdag verify`
+#   5. Optionally deletes the temporary S3 bucket (--teardown)
+#
+# Usage:
+#   bash cloud/ec2/run_remote.sh <ec2-ip> <pem-key> <yaml-rel-path> [--bootstrap] [--skip-dfv] [--teardown]
+#
+# Example (fast 30s smoke test, skipping 14-min Rust dfv build):
+#   bash cloud/ec2/run_remote.sh 3.239.90.39 ~/keys/sbd.pem \
+#     sql_benchmarks/experiments/queue/smoke_ec2.yaml --bootstrap --skip-dfv --teardown
+set -euo pipefail
+
+if [ "$#" -lt 3 ]; then
+  echo "Usage: bash cloud/ec2/run_remote.sh <ec2-ip> <pem-key> <yaml-rel-path> [--bootstrap] [--skip-dfv] [--teardown]" >&2
+  exit 2
+fi
+
+HOST="$1"
+KEY="$2"
+YAML_REL="$3"
+shift 3
+
+DO_BOOTSTRAP=0
+SKIP_DFV=0
+DO_TEARDOWN=0
+REMOTE_USER="${SBD_EC2_USER:-ubuntu}"
+LOCAL_OUT_BASE="${SBD_LOCAL_CAPSULE_DIR:-./ec2_capsules}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --bootstrap) DO_BOOTSTRAP=1 ;;
+    --skip-dfv)  SKIP_DFV=1 ;;
+    --teardown)  DO_TEARDOWN=1 ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+if [ ! -f "$KEY" ]; then
+  echo "ERROR: SSH key not found: $KEY" >&2
+  exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
+
+echo "=== [1/4] Checking SSH connectivity to ${REMOTE_USER}@${HOST} ==="
+ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "echo 'Connected to' \$(hostname) '(' \$(uname -m) ')'"
+
+if [ "$DO_BOOTSTRAP" -eq 1 ]; then
+  echo "=== [2/4] Bootstrapping EC2 host (SKIP_DFV_BUILD=${SKIP_DFV}) ==="
+  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "mkdir -p ~/sbd_bootstrap"
+  scp "${SSH_OPTS[@]}" "${SCRIPT_DIR}/01_bootstrap.sh" "${REMOTE_USER}@${HOST}:~/sbd_bootstrap/01_bootstrap.sh"
+  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "SKIP_DFV_BUILD=${SKIP_DFV} bash ~/sbd_bootstrap/01_bootstrap.sh"
+else
+  echo "=== [2/4] Skipping bootstrap (pass --bootstrap on a fresh instance) ==="
+fi
+
+echo "=== [3/4] Running native sqlbenchdag on EC2 (${YAML_REL}) ==="
+REMOTE_OUT=$(ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "bash -s" <<EOF
+set -euo pipefail
+source /mnt/nvme/sbd_cloud/env.sh
+export SBD_S3_BUCKET="\${SBD_STUDY_BUCKET}"
+export SB_DATA_DIR="/mnt/nvme/sbd_cloud/sbd_data"
+mkdir -p "\$SB_DATA_DIR"
+
+cd "\$SBD_REPO"
+git fetch origin main --quiet
+git checkout main --quiet
+git pull --ff-only origin main --quiet
+uv sync --quiet
+
+if ! aws s3api head-bucket --bucket "\$SBD_S3_BUCKET" 2>/dev/null; then
+  aws s3 mb "s3://\$SBD_S3_BUCKET" --region "\$AWS_REGION" >/dev/null
+fi
+
+EXP_ID=\$(uv run python -c '
+import sys, yaml
+from sql_benchmarks.canonicalization import canonicalize
+from sql_benchmarks.utils.hasher import generate_experiment_hash
+cfg = canonicalize(yaml.safe_load(open(sys.argv[1], encoding="utf-8")))
+print(generate_experiment_hash(cfg, "."))
+' "${YAML_REL}")
+
+uv run sqlbenchdag run "${YAML_REL}" --auto 1>&2
+echo "SBD_CAPSULE_ID=\$EXP_ID"
+EOF
+)
+
+CAPSULE_ID=$(printf '%s\n' "$REMOTE_OUT" | awk -F= '/^SBD_CAPSULE_ID=/{print $2}' | tail -n 1)
+if [ -z "$CAPSULE_ID" ]; then
+  echo "ERROR: Could not determine remote capsule ID." >&2
+  exit 1
+fi
+
+echo "=== [4/4] Pulling sealed capsule ${CAPSULE_ID} back locally & verifying ==="
+mkdir -p "$LOCAL_OUT_BASE"
+rm -rf "${LOCAL_OUT_BASE:?}/${CAPSULE_ID}"
+scp -r "${SSH_OPTS[@]}" \
+  "${REMOTE_USER}@${HOST}:/mnt/nvme/sql-benchmarks-dagster/sql_benchmarks/experiments/results/${CAPSULE_ID}" \
+  "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+
+if command -v uv >/dev/null 2>&1; then
+  uv run sqlbenchdag verify "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+else
+  python3 -m sql_benchmarks.cli verify "${LOCAL_OUT_BASE}/${CAPSULE_ID}"
+fi
+
+if [ "$DO_TEARDOWN" -eq 1 ]; then
+  echo "=== [Teardown] Deleting temporary S3 bucket on EC2 ==="
+  ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "bash -s" <<'EOF'
+set -euo pipefail
+source /mnt/nvme/sbd_cloud/env.sh
+aws s3 rb "s3://${SBD_STUDY_BUCKET}" --force
+echo "Remaining matching buckets:"
+aws s3 ls | grep -E "sbd-study" || echo "  (none — \$0.00 S3 storage)"
+EOF
+fi
+
+echo ""
+echo "=== DONE: Verified capsule at ${LOCAL_OUT_BASE}/${CAPSULE_ID} ==="
+echo "  README:   ${LOCAL_OUT_BASE}/${CAPSULE_ID}/README.md"
+echo "  Cube:     ${LOCAL_OUT_BASE}/${CAPSULE_ID}/cube.json"
+echo "  Explain:  ${LOCAL_OUT_BASE}/${CAPSULE_ID}/explain/"

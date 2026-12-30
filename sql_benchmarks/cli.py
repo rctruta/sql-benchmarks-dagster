@@ -36,7 +36,7 @@ from .constants import EXPERIMENTS_DIR, EXPERIMENT_EXTENSIONS, PROCESSED_SUFFIX
 
 # Known subcommands. Anything not in this set falls through to the legacy
 # "positional target" behavior so `sqlbench <file>` keeps working.
-SUBCOMMANDS = {"run", "project", "verify", "plot", "host-check"}
+SUBCOMMANDS = {"run", "project", "verify", "plot", "host-check", "export-cube"}
 
 
 def _is_safe_path(path: str, base: str) -> bool:
@@ -268,6 +268,25 @@ def _cmd_plot(
         return 1
 
 
+def _cmd_export_cube(target: str, out: str | None = None) -> int:
+    from .constants import RESULTS_DIR
+    from .utils.cube_export import write_capsule_cube
+
+    if os.path.isdir(target):
+        capsule_dir = target
+    else:
+        capsule_dir = os.path.join(RESULTS_DIR, target)
+    if not os.path.isdir(capsule_dir):
+        print(f"[ERROR] Capsule directory not found: {target}", file=sys.stderr)
+        return 1
+    written = write_capsule_cube(capsule_dir, out_path=out)
+    if written is None:
+        print(f"[WARN] No non-DNF fragments in {capsule_dir}; no cube.json written.")
+        return 1
+    print(f"[OK] Wrote validated BenchPlot cube: {written}")
+    return 0
+
+
 def main():
     # Backwards-compat: `sqlbench <target> [--auto]` (no subcommand) still
     # runs the target. Preserves `./run.sh` and any external callers that
@@ -482,6 +501,17 @@ def main():
         help="Verify each capsule's integrity.seal before plotting",
     )
 
+    p_cube = sub.add_parser(
+        "export-cube",
+        help="Export a validated BenchPlot cube.json from a capsule directory or 8-hex Experiment ID",
+    )
+    p_cube.add_argument("target", help="Capsule directory path or 8-hex Experiment ID")
+    p_cube.add_argument(
+        "-o", "--out",
+        default=None,
+        help="Optional output path (default: <capsule_dir>/cube.json)",
+    )
+
     args = parser.parse_args()
     if args.cmd == "run":
         if args.allow_busy_host or args.no_quiet_gate:
@@ -539,6 +569,8 @@ def main():
                 verify_seal=args.verify_seal,
             )
         )
+    elif args.cmd == "export-cube":
+        sys.exit(_cmd_export_cube(args.target, out=args.out))
 
 
 if __name__ == "__main__":

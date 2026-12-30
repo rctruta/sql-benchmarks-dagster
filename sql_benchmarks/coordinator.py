@@ -96,6 +96,7 @@ def _extract_failing_engine(captured: str) -> Optional[str]:
     prefix = matches[-1]
     return _ASSET_PREFIX_TO_ENGINE.get(prefix, prefix)
 from .utils.capsule_readme import write_capsule_readme
+from .utils.cube_export import write_capsule_cube
 from .utils.hasher import generate_experiment_hash, generate_integrity_seal
 from .utils.host_quietness import evaluate_quietness_gate
 from .utils.common import copy_suite_queries
@@ -404,6 +405,8 @@ class ExperimentCoordinator:
 
         # 1. Capture Metadata (in scratchpad first)
         from .utils.system import capture_environment, generator_id
+        exec_cfg = self.config.get("execution") or {}
+        gen_id = generator_id()
         metadata = {
             "experiment_id": self.exp_id,
             "timestamp": time.time(),
@@ -415,7 +418,16 @@ class ExperimentCoordinator:
             # from, never leave it implied by a code default.
             "dataset_seed": (self.config.get("dataset") or {}).get("seed", 42),
             # Maker's mark: which tool + build produced this capsule.
-            "generator": generator_id(),
+            "generator": gen_id,
+            # Execution provenance: proves this capsule was executed natively by sqlbenchdag.
+            "provenance": {
+                "runner": "sqlbenchdag",
+                "generator": gen_id,
+                "target_yaml": os.path.basename(self.target_yaml),
+                "cache_mode": str(exec_cfg.get("cache_mode") or "cold_process"),
+                "parity_mode": str(exec_cfg.get("parity") or "row_and_value"),
+                "capture_explain": bool(exec_cfg.get("capture_explain", False)),
+            },
         }
         if self._quietness_decision is not None:
             metadata["host_quietness"] = self._quietness_decision.to_metadata_dict()
@@ -494,10 +506,10 @@ class ExperimentCoordinator:
         # from source independently (see utils.common.copy_suite_queries).
         copy_suite_queries(canonical_exp_folder)
 
-        # 3.45 Render the Pydantic-validated capsule README.md from the capsule's
-        # own archived config, metadata, and fragments BEFORE sealing so README.md
-        # is covered by integrity.seal.
+        # 3.45 Render the Pydantic-validated capsule README.md and BenchPlot cube.json
+        # BEFORE sealing so both artifacts are covered by integrity.seal.
         write_capsule_readme(canonical_exp_folder, include_pending_seal=True)
+        write_capsule_cube(canonical_exp_folder)
 
         # 3.5 Seal the capsule: aggregate hash over every file in the final
         # canonical folder (the seal itself excluded). verify_capsule.py

@@ -270,6 +270,18 @@ wheels = [
 ]
 
 [[package]]
+name = "benchplot"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a2/48/2758ec438a3d18069274635904d765f514aed04160cdc448f6812a3e46f2/benchplot-0.1.0.tar.gz", hash = "sha256:20d0f69833ca2a8124d83e63bea83483fbcff4751de7b19700c082fba085be9f", size = 30326, upload-time = "2026-12-30T14:45:12.304Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b8/ce/421815a14d10d2bd7db34d44ecdf6e78bea34e682801dba7b4e290da3a90/benchplot-0.1.0-py3-none-any.whl", hash = "sha256:cd6c0e6995a497a3e7fd258b3fc78edfc86262a09ca06578c739f707caf02336", size = 36119, upload-time = "2026-12-30T14:45:11.338Z" },
+]
+
+[[package]]
 name = "boto3"
 version = "1.44.17"
 source = { registry = "https://pypi.org/simple" }
@@ -3145,6 +3157,7 @@ source = { editable = "." }
 dependencies = [
     { name = "adbc-driver-manager" },
     { name = "adbc-driver-postgresql" },
+    { name = "benchplot" },
     { name = "connectorx" },
     { name = "dagster" },
     { name = "docker" },
@@ -3194,6 +3207,7 @@ requires-dist = [
     { name = "adbc-driver-manager", specifier = "==1.11.0" },
     { name = "adbc-driver-postgresql", specifier = "==1.11.0" },
     { name = "adbc-driver-quack", marker = "extra == 'quack-adbc'", specifier = "==0.1.0a8" },
+    { name = "benchplot", specifier = ">=0.1.0" },
     { name = "connectorx", specifier = "==0.4.5" },
     { name = "dagster" },
     { name = "dagster-webserver", marker = "extra == 'dev'" },
