@@ -1,10 +1,10 @@
-"""Unit and contract tests for LanceEngine, wide_storage_gen, and peak_rss telemetry."""
+"""Unit and contract tests for LanceEngine and peak_rss telemetry."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -12,7 +12,6 @@ import pytest
 from sql_benchmarks.assets import benchmark_factory, reporting
 from sql_benchmarks.constants import KNOWN_ENGINES
 from sql_benchmarks.plotting import ENGINE_DISPLAY
-from sql_benchmarks.plugins.data_sources import wide_storage_gen
 from sql_benchmarks.resources.base_engine import IBenchmarkEngine
 from sql_benchmarks.resources.lance_engine import LanceEngine
 from sql_benchmarks.resources.lance_client import LanceClient, _validate_lance_params
@@ -52,39 +51,6 @@ def test_lance_take_directive_parser() -> None:
     assert _parse_take_directive("SELECT * FROM t") is None
     with pytest.raises(ValueError, match="Malformed LANCE_TAKE"):
         _parse_take_directive("-- LANCE_TAKE: broken_token")
-
-
-def test_wide_storage_gen_schema_and_vector_modes(tmp_path: Path) -> None:
-    dummy_ctx = SimpleNamespace(log=SimpleNamespace(info=lambda _msg: None))
-
-    # 1. wide_schema mode
-    ws_path = str(tmp_path / "wide_schema.parquet")
-    res_ws = wide_storage_gen.generate(
-        context=dummy_ctx,
-        params={"mode": "wide_schema", "rows": 500, "num_cols": 64, "row_group_size": 250, "codec": "zstd"},
-        table_name="wide",
-        target_path=ws_path,
-        dataset_config={"tables": {"wide": {}}},
-    )
-    pf_ws = pq.ParquetFile(ws_path)
-    assert pf_ws.metadata.num_rows == 500
-    assert len(pf_ws.schema_arrow) == 64
-    assert pf_ws.metadata.num_row_groups == 2
-    assert res_ws.metadata["parquet_footer_bytes"].value > 0
-
-    # 2. wide_vector mode: FSL vs FLBA
-    for enc, check_fn in (("fsl", pa.types.is_fixed_size_list), ("flba", pa.types.is_fixed_size_binary)):
-        wv_path = str(tmp_path / f"vec_{enc}.parquet")
-        wide_storage_gen.generate(
-            context=dummy_ctx,
-            params={"mode": "wide_vector", "rows": 120, "dim": 64, "encoding": enc, "page_layout": "tuned_50k"},
-            table_name="vec",
-            target_path=wv_path,
-            dataset_config={"tables": {"vec": {}}},
-        )
-        pf_wv = pq.ParquetFile(wv_path)
-        assert pf_wv.metadata.num_rows == 120
-        assert check_fn(pf_wv.schema_arrow.field("hv").type)
 
 
 def test_peak_rss_and_init_seconds_projected_to_csv_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -127,15 +93,17 @@ def test_lance_client_live_isolated_worker_sql_and_take(tmp_path: Path) -> None:
     if not shutil.which("uv") and _find_uv_bin() == "uv":
         pytest.skip("uv binary not available on system PATH")
 
-    dummy_ctx = SimpleNamespace(log=SimpleNamespace(info=lambda _msg: None))
     pq_path = str(tmp_path / "vec_p1.parquet")
-    wide_storage_gen.generate(
-        context=dummy_ctx,
-        params={"mode": "wide_vector", "rows": 200, "dim": 64, "encoding": "flba", "page_layout": "tuned_50k"},
-        table_name="vec",
-        target_path=pq_path,
-        dataset_config={"tables": {"vec": {}}},
-    )
+    rng = np.random.default_rng(42)
+    n_rows, dim = 200, 64
+    hvs = rng.standard_normal((n_rows, dim)).astype(np.float16)
+    hv_bytes = pa.array([row.tobytes() for row in hvs], type=pa.binary(dim * 2))
+    tbl = pa.table({
+        "row_idx": pa.array(np.arange(n_rows, dtype=np.int64)),
+        "country": pa.array(["US" if i % 2 == 0 else "FR" for i in range(n_rows)]),
+        "hv": hv_bytes,
+    })
+    pq.write_table(tbl, pq_path, compression="zstd")
 
     eng = LanceEngine(data_folder=str(tmp_path / "lance_data"))
     eng.bulk_load(filepath=pq_path, table_name="vec_p1", partition_key="p1")
@@ -158,40 +126,5 @@ def test_lance_client_live_isolated_worker_sql_and_take(tmp_path: Path) -> None:
     m_take = eng.get_last_run_metrics("p1")
     assert m_take["row_count"] == 12
     assert m_take["peak_rss_bytes"] > 0
-
-
-def test_wide_storage_gen_multimodal_hybrid_flat_and_validation(tmp_path):
-    """multimodal_hybrid flat_typed produces expected FLBA + JSON schema and rejects invalid formats."""
-    import pyarrow.parquet as pq
-    from sql_benchmarks.plugins.data_sources import wide_storage_gen
-
-    dummy_ctx = SimpleNamespace(log=SimpleNamespace(info=lambda _msg: None))
-    pq_path = str(tmp_path / "mm_flat.parquet")
-    res = wide_storage_gen.generate(
-        context=dummy_ctx,
-        params={
-            "mode": "multimodal_hybrid",
-            "metadata_format": "flat_typed",
-            "rows": 250,
-            "dim": 64,
-            "row_group_size": 128,
-        },
-        table_name="mm",
-        target_path=pq_path,
-        dataset_config={"tables": {"mm": {}}},
-    )
-    assert res.metadata["row_count"].value == 250
-    tbl = pq.read_table(pq_path)
-    assert tbl.column_names == ["id", "kind", "lang", "score", "meta_json", "vec"]
-    assert tbl.schema.field("vec").type.byte_width == 128
-
-    with pytest.raises(ValueError, match="Unsupported metadata_format"):
-        wide_storage_gen.generate(
-            context=dummy_ctx,
-            params={"mode": "multimodal_hybrid", "metadata_format": "invalid_fmt"},
-            table_name="mm",
-            target_path=str(tmp_path / "bad.parquet"),
-            dataset_config={"tables": {"mm": {}}},
-        )
 
 
