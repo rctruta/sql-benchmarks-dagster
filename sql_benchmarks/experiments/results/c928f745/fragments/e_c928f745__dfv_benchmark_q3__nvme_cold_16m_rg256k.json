@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T00:22:18.740587+00:00",
+    "experiment_id": "c928f745",
+    "engine": "dfv",
+    "asset": "e_c928f745__dfv_benchmark_q3",
+    "partition": "nvme_cold_16m_rg256k"
+  },
+  "metrics": {
+    "duration_seconds": 1.8785,
+    "durations_raw": [
+      1.816,
+      1.941,
+      1.814,
+      1.957
+    ],
+    "init_seconds": 0.0665,
+    "init_raw": [
+      0.067,
+      0.067,
+      0.066,
+      0.066
+    ],
+    "peak_rss_mb": 743.6,
+    "peak_rss_raw": [
+      726.75,
+      754.59,
+      732.6,
+      760.59
+    ],
+    "replication_factor": 4,
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "row_count": 12
+  },
+  "parameters": {
+    "arm": "nvme_cold",
+    "scale": "16m",
+    "row_group": "rg256k",
+    "num_rows": 16000000,
+    "num_row_groups": 62,
+    "file_bytes": 1800131189,
+    "footer_bytes": 183378
+  }
+}

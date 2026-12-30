@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T00:22:18.740587+00:00",
+    "experiment_id": "c928f745",
+    "engine": "dfv",
+    "asset": "e_c928f745__dfv_benchmark_q3",
+    "partition": "s3_same_region_8m_rg64k"
+  },
+  "metrics": {
+    "duration_seconds": 1.802,
+    "durations_raw": [
+      1.733,
+      2.295,
+      1.792,
+      1.812
+    ],
+    "init_seconds": 0.1555,
+    "init_raw": [
+      0.15,
+      0.154,
+      0.157,
+      0.162
+    ],
+    "peak_rss_mb": 531.14,
+    "peak_rss_raw": [
+      551.49,
+      503.82,
+      545.26,
+      517.03
+    ],
+    "replication_factor": 4,
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "row_count": 9
+  },
+  "parameters": {
+    "arm": "s3_same_region",
+    "scale": "8m",
+    "row_group": "rg64k",
+    "num_rows": 8000000,
+    "num_row_groups": 123,
+    "file_bytes": 904688473,
+    "footer_bytes": 355968
+  }
+}

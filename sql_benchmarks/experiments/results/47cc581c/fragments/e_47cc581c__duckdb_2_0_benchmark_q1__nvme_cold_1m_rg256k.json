@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T00:50:12.870722+00:00",
+    "experiment_id": "47cc581c",
+    "engine": "duckdb_2_0",
+    "asset": "e_47cc581c__duckdb_2_0_benchmark_q1",
+    "partition": "nvme_cold_1m_rg256k"
+  },
+  "metrics": {
+    "duration_seconds": 0.010474,
+    "durations_raw": [
+      0.012683,
+      0.010411,
+      0.010532,
+      0.010415
+    ],
+    "init_seconds": 0.06519,
+    "init_raw": [
+      0.06522,
+      0.065161,
+      0.066076,
+      0.065087
+    ],
+    "peak_rss_mb": 68.12,
+    "peak_rss_raw": [
+      68.11,
+      68.12,
+      68.1,
+      68.13
+    ],
+    "replication_factor": 4,
+    "interleaved": true,
+    "interleave_strategy": "mirrored_cyclic_abba",
+    "row_count": 1,
+    "scalar_value": "14174"
+  },
+  "parameters": {
+    "arm": "nvme_cold",
+    "scale": "1m",
+    "layout": "rg256k",
+    "num_rows": 1000000,
+    "num_rgs_or_frags": 4,
+    "size_bytes": 87031523,
+    "footer_bytes": 64338
+  }
+}
