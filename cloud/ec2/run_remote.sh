@@ -8,24 +8,51 @@
 #   4. Copies the sealed capsule back to ./ec2_capsules/<exp_id>/ and runs `sqlbenchdag verify`
 #   5. Optionally deletes the temporary S3 bucket (--teardown)
 #
-# Usage:
-#   bash cloud/ec2/run_remote.sh <ec2-ip> <pem-key> <yaml-rel-path> [--bootstrap] [--skip-dfv] [--teardown]
+# Usage (short repo-native form — saves ephemeral host/key in ~/.config/sqlbenchdag/ec2.env):
+#   bash cloud/ec2/run_remote.sh set-host <ec2-ip> [pem-key]
+#   bash cloud/ec2/run_remote.sh smoke
+#   bash cloud/ec2/run_remote.sh s4-pilot | s4-full | s3-pilot | s3-full | off
+#   bash cloud/ec2/run_remote.sh run <yaml-rel-path> [--bootstrap] [--skip-dfv] [--prepare bluesky|clickbench] [--pilot] [--resume] [--teardown]
 #
-# Example (fast 30s smoke test, skipping 14-min Rust dfv build):
-#   bash cloud/ec2/run_remote.sh 3.239.90.39 ~/keys/sbd.pem \
-#     sql_benchmarks/experiments/queue/smoke_ec2.yaml --bootstrap --skip-dfv --teardown
+# Legacy explicit form (100% backward compatible):
+#   bash cloud/ec2/run_remote.sh <ec2-ip> <pem-key> <yaml-rel-path> [--bootstrap] [--skip-dfv] [--prepare ...] [--pilot] [--resume] [--teardown]
 set -euo pipefail
 
-if [ "$#" -lt 3 ]; then
-  echo "Usage: bash cloud/ec2/run_remote.sh <ec2-ip> <pem-key> <yaml-rel-path> [--bootstrap] [--skip-dfv] [--teardown]" >&2
+CONFIG_FILE="${SBD_EC2_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/sqlbenchdag/ec2.env}"
+
+_read_config_val() {
+  local key="$1"
+  if [ -f "$CONFIG_FILE" ]; then
+    awk -F= -v k="$key" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$CONFIG_FILE"
+  fi
+}
+
+_load_saved_target() {
+  HOST="${SBD_EC2_HOST:-$(_read_config_val SBD_EC2_HOST)}"
+  KEY="${SBD_EC2_KEY:-$(_read_config_val SBD_EC2_KEY)}"
+  KEY="${KEY:-$HOME/.ssh/sbd-bench.pem}"
+  if [ -z "$HOST" ]; then
+    echo "ERROR: No EC2 host configured. Run: bash cloud/ec2/run_remote.sh set-host <ec2-ip> [pem-key]" >&2
+    exit 2
+  fi
+}
+
+_usage() {
+  cat >&2 <<'USAGE'
+Usage:
+  bash cloud/ec2/run_remote.sh set-host <ec2-ip> [pem-key]
+  bash cloud/ec2/run_remote.sh <smoke|s4-pilot|s4-full|s3-pilot|s3-full|off> [extra-flags...]
+  bash cloud/ec2/run_remote.sh run <yaml-rel-path> [flags...]
+  bash cloud/ec2/run_remote.sh <ec2-ip> <pem-key> <yaml-rel-path> [flags...]
+USAGE
+}
+
+if [ "$#" -lt 1 ]; then
+  _usage
   exit 2
 fi
 
-HOST="$1"
-KEY="$2"
-YAML_REL="$3"
-shift 3
-
+CMD="$1"
 DO_BOOTSTRAP=0
 SKIP_DFV=0
 DO_TEARDOWN=0
@@ -36,6 +63,103 @@ REMOTE_USER="${SBD_EC2_USER:-ubuntu}"
 WORK_ROOT="${SBD_WORK_ROOT:-/mnt/nvme}"
 BUCKET_PREFIX="${BUCKET_PREFIX:-}"
 LOCAL_OUT_BASE="${SBD_LOCAL_CAPSULE_DIR:-./ec2_capsules}"
+
+case "$CMD" in
+  -h|--help|help)
+    _usage
+    exit 0
+    ;;
+  set-host)
+    if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+      echo "Usage: bash cloud/ec2/run_remote.sh set-host <ec2-ip> [pem-key]" >&2
+      exit 2
+    fi
+    NEW_HOST="$2"
+    NEW_KEY="${3:-$HOME/.ssh/sbd-bench.pem}"
+    if [[ ! "$NEW_HOST" =~ ^[A-Za-z0-9._-]+$ ]]; then
+      echo "ERROR: Invalid host value: ${NEW_HOST}" >&2
+      exit 2
+    fi
+    if [[ ! "$NEW_KEY" =~ ^[A-Za-z0-9._/~-]+$ ]]; then
+      echo "ERROR: Invalid SSH key path: ${NEW_KEY}" >&2
+      exit 2
+    fi
+    mkdir -p "$(dirname "$CONFIG_FILE")"
+    umask 077
+    printf 'SBD_EC2_HOST=%s\nSBD_EC2_KEY=%s\n' "$NEW_HOST" "$NEW_KEY" > "$CONFIG_FILE"
+    chmod 600 "$CONFIG_FILE"
+    echo "Saved EC2 target to ${CONFIG_FILE}: host=${NEW_HOST} key=${NEW_KEY}"
+    exit 0
+    ;;
+  off)
+    _load_saved_target
+    if [ ! -f "$KEY" ]; then
+      echo "ERROR: SSH key not found: $KEY" >&2
+      exit 1
+    fi
+    echo "Shutting down EC2 instance ${REMOTE_USER}@${HOST}..."
+    ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
+      "${REMOTE_USER}@${HOST}" "sudo shutdown -h now"
+    echo "Shutdown command sent (with Shutdown behavior = Terminate -> \$0.00 compute)."
+    exit 0
+    ;;
+  smoke)
+    _load_saved_target
+    YAML_REL="sql_benchmarks/experiments/queue/smoke_ec2.yaml"
+    DO_BOOTSTRAP=1
+    SKIP_DFV=1
+    DO_TEARDOWN=1
+    shift
+    ;;
+  s4-pilot)
+    _load_saved_target
+    YAML_REL="sql_benchmarks/experiments/queue/study_b_ec2.yaml"
+    DO_BOOTSTRAP=1
+    PREPARE_DATASET="clickbench"
+    DO_PILOT=1
+    AUTO_SHUTDOWN_MIN="${AUTO_SHUTDOWN_MIN:-300}"
+    shift
+    ;;
+  s4-full)
+    _load_saved_target
+    YAML_REL="sql_benchmarks/experiments/queue/study_b_ec2.yaml"
+    DO_RESUME=1
+    shift
+    ;;
+  s3-pilot)
+    _load_saved_target
+    YAML_REL="sql_benchmarks/experiments/queue/study_a_ec2.yaml"
+    PREPARE_DATASET="bluesky"
+    DO_PILOT=1
+    shift
+    ;;
+  s3-full)
+    _load_saved_target
+    YAML_REL="sql_benchmarks/experiments/queue/study_a_ec2.yaml"
+    DO_RESUME=1
+    DO_TEARDOWN=1
+    shift
+    ;;
+  run)
+    if [ "$#" -lt 2 ]; then
+      echo "Usage: bash cloud/ec2/run_remote.sh run <yaml-rel-path> [flags...]" >&2
+      exit 2
+    fi
+    _load_saved_target
+    YAML_REL="$2"
+    shift 2
+    ;;
+  *)
+    if [ "$#" -lt 3 ]; then
+      _usage
+      exit 2
+    fi
+    HOST="$1"
+    KEY="$2"
+    YAML_REL="$3"
+    shift 3
+    ;;
+esac
 
 while [ "$#" -gt 0 ]; do
   case "$1" in

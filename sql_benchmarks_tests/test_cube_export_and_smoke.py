@@ -93,3 +93,44 @@ def test_ec2_shell_scripts_pass_bash_syntax_check() -> None:
         assert p.is_file()
         res = subprocess.run(["bash", "-n", str(p)], capture_output=True, text=True)
         assert res.returncode == 0, f"bash -n failed for {script}: {res.stderr}"
+
+
+def test_run_remote_set_host_and_validation(tmp_path: pathlib.Path) -> None:
+    script = REPO_ROOT / "cloud" / "ec2" / "run_remote.sh"
+    cfg_file = tmp_path / "ec2.env"
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "SBD_EC2_CONFIG": str(cfg_file)}
+
+    # Rejects unsafe host characters
+    bad = subprocess.run(
+        ["bash", str(script), "set-host", "1.2.3.4;rm -rf /"],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert bad.returncode != 0
+    assert "Invalid host value" in bad.stderr
+
+    # Saves valid host + key cleanly with 0600 permissions
+    fake_key = str(tmp_path / "test.pem")
+    ok = subprocess.run(
+        ["bash", str(script), "set-host", "198.51.100.42", fake_key],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert ok.returncode == 0, ok.stderr
+    assert cfg_file.is_file()
+    content = cfg_file.read_text(encoding="utf-8")
+    assert "SBD_EC2_HOST=198.51.100.42" in content
+    assert f"SBD_EC2_KEY={fake_key}" in content
+    assert (cfg_file.stat().st_mode & 0o777) == 0o600
+
+    # Preset without configured host fails loudly with actionable message
+    missing = subprocess.run(
+        ["bash", str(script), "s4-full"],
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "SBD_EC2_CONFIG": str(tmp_path / "missing.env")},
+        capture_output=True,
+        text=True,
+    )
+    assert missing.returncode != 0
+    assert "set-host" in missing.stderr

@@ -51,75 +51,33 @@ Always state which physical regime a number belongs to — latencies are not int
 
 ---
 
-## Step 2: Bootstrap the EC2 Host
+## Step 2: Run Native `sqlbenchdag` Studies from Your Local Terminal
 
-SSH into the instance and run:
-
-```bash
-git clone https://github.com/rctruta/sql-benchmarks-dagster.git ~/sql-benchmarks-dagster
-bash ~/sql-benchmarks-dagster/cloud/ec2/01_bootstrap.sh
-```
-
-To benchmark a different `datafusion-variant` commit or fork (for example, testing [`datafusion-variant#225`](https://github.com/datafusion-contrib/datafusion-variant/pull/225) or [`#199`](https://github.com/datafusion-contrib/datafusion-variant/issues/199) against the `c928f745` baseline):
+Save your EC2 host & key once (stored locally in `~/.config/sqlbenchdag/ec2.env`, `chmod 600`, outside git):
 
 ```bash
-DFV_COMMIT=<commit_or_branch> DFV_REPO_URL=https://github.com/<fork>/datafusion-variant.git \
-  bash ~/sql-benchmarks-dagster/cloud/ec2/01_bootstrap.sh
+bash cloud/ec2/run_remote.sh set-host <EC2_IP> ~/.ssh/sbd-bench.pem
 ```
 
----
-
-## Step 3: Reproduce Study A (`c928f745` — Bluesky 16M Variant)
-
-Always run the **Pilot Gate** first (builds the 12 Parquet files, runs `pq.ParquetFile` physical audit, captures `EXPLAIN ANALYZE`, uploads to S3, and verifies 1-rep parity):
+Then drive every phase with short, single-terminal commands (zero manual SSH jumping; sealed capsules are automatically copied back to `./ec2_capsules/<exp_id>/` and verified via `sqlbenchdag verify`):
 
 ```bash
-source /mnt/nvme/sbd_cloud/env.sh
-uv run --project "$SBD_REPO" python "$SBD_REPO/cloud/ec2/reproduce_study_a.py" --mode pilot
+# Fast 30-second 3-engine smoke test (skips Rust dfv build)
+bash cloud/ec2/run_remote.sh smoke
+
+# Study B (ClickBench 1M-16M, 8 regimes, Parquet vs Lance v2.2): bootstrap + pilot, then full
+bash cloud/ec2/run_remote.sh s4-pilot
+bash cloud/ec2/run_remote.sh s4-full
+
+# Study A (Bluesky 1M-16M Variant, all 7 queries): pilot, then full + S3 bucket teardown
+bash cloud/ec2/run_remote.sh s3-pilot
+bash cloud/ec2/run_remote.sh s3-full
+
+# Run any custom experiment YAML on the configured EC2 host
+bash cloud/ec2/run_remote.sh run sql_benchmarks/experiments/queue/<your_study>.yaml --pilot
+
+# Terminate the EC2 instance immediately ($0.00 recurring)
+bash cloud/ec2/run_remote.sh off
 ```
 
-After inspecting the pilot report, run the full 576-run symmetric ABBA matrix (`n=4`, `q1/q3/q4`, `1m/4m/8m/16m`, `rg64k/rg256k/rg1m`, `nvme_cold` + `s3_same_region`):
-
-```bash
-source /mnt/nvme/sbd_cloud/env.sh
-uv run --project "$SBD_REPO" python "$SBD_REPO/cloud/ec2/reproduce_study_a.py" --mode full
-```
-
-Output tarball: `/mnt/nvme/sbd_cloud/study_a/study_a_capsules.tar.gz` (`<150 KiB`).
-
----
-
-## Step 4: Reproduce Study B (`47cc581c` — ClickBench 16M × 105 Columns)
-
-Run the **Pilot Gate** (downloads `hits_0..hits_15.parquet`, normalizes `binary -> utf8` matching `apache/datafusion#16591`, builds 12 Parquet + 4 Lance v2.2 artifacts, logs column-index anti-manipulation audit, verifies row + scalar parity):
-
-```bash
-source /mnt/nvme/sbd_cloud/env.sh
-uv run --project "$SBD_REPO" python "$SBD_REPO/cloud/ec2/reproduce_study_b.py" --mode pilot
-```
-
-Then run the full 1,120-run mirrored-cyclic ABBA matrix (`n=4`, 7 engine/layout lanes, `q1/q9/q19/q20/q23`, `1m/4m/8m/16m`, `nvme_cold` + `s3_same_region`, child `VmHWM` Peak RSS):
-
-```bash
-source /mnt/nvme/sbd_cloud/env.sh
-uv run --project "$SBD_REPO" python "$SBD_REPO/cloud/ec2/reproduce_study_b.py" --mode full
-```
-
-Output tarball: `/mnt/nvme/sbd_cloud/study_b/study_b_capsules.tar.gz` (`<250 KiB`).
-
----
-
-## Step 5: Pull Sealed Capsules & Teardown (`$0.00` Recurring)
-
-From your local machine:
-
-```bash
-scp -i ~/.ssh/sbd-bench.pem ubuntu@<EC2_IP>:/mnt/nvme/sbd_cloud/study_a/study_a_capsules.tar.gz .
-scp -i ~/.ssh/sbd-bench.pem ubuntu@<EC2_IP>:/mnt/nvme/sbd_cloud/study_b/study_b_capsules.tar.gz .
-```
-
-Then on the EC2 host (deletes the temporary S3 bucket and terminates the instance):
-
-```bash
-bash /mnt/nvme/sql-benchmarks-dagster/cloud/ec2/04_teardown.sh
-```
+> **Note:** Legacy standalone scripts (`reproduce_study_a.py`, `reproduce_study_b.py`) remain archived in `cloud/ec2/` strictly to audit historical capsules `c928f745` and `47cc581c`. All new runs execute natively via `sqlbenchdag run`.
