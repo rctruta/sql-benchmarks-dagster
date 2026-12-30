@@ -335,6 +335,10 @@ def cmd_query(args: argparse.Namespace) -> None:
         )
         return
 
+    # Zero-data engine warm-touch: fault SQL parser/planner .so code pages into RAM
+    # after drop_caches=3 while leaving Parquet data files 100% evicted from OS cache.
+    ctx.sql("SELECT 1").collect()
+
     t0 = time.perf_counter()
     batches = ctx.sql(clean_sql).collect()
     t1 = time.perf_counter()

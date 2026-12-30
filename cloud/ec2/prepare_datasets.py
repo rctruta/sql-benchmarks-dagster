@@ -201,6 +201,7 @@ def prepare_clickbench(
                     target_schema,
                     compression="zstd",
                     use_dictionary=True,
+                    write_page_index=True,
                 ) as writer:
                     rg_rows = RG_TARGET_ROWS[rg]
                     buf: list[pa.RecordBatch] = []
@@ -211,12 +212,13 @@ def prepare_clickbench(
                             norm_b = _normalize_batch(batch, target_schema)
                             buf.append(norm_b)
                             buf_rows += norm_b.num_rows
-                            if buf_rows >= rg_rows:
+                            while buf_rows >= rg_rows:
                                 combined = pa.Table.from_batches(buf, schema=target_schema)
-                                writer.write_table(combined, row_group_size=rg_rows)
-                                buf.clear()
-                                buf_rows = 0
-                    if buf:
+                                writer.write_table(combined.slice(0, rg_rows), row_group_size=rg_rows)
+                                rem = combined.slice(rg_rows)
+                                buf = rem.to_batches() if rem.num_rows > 0 else []
+                                buf_rows = rem.num_rows
+                    if buf_rows > 0:
                         combined = pa.Table.from_batches(buf, schema=target_schema)
                         writer.write_table(combined, row_group_size=rg_rows)
                 tmp_path.replace(out_path)

@@ -117,6 +117,93 @@ def select_pilot_partitions(keys: list, max_partitions: int = 2) -> list:
     return list(dict.fromkeys(picked))
 
 
+def detect_pilot_anomalies(
+    pilot_dir: str,
+    telemetry: dict,
+    *,
+    env: dict | None = None,
+) -> list[str]:
+    """Run mechanical validity checks over pilot outputs so confounders surface before full runs."""
+    import math
+
+    anomalies: list[str] = []
+    e = env if env is not None else os.environ
+
+    work_root = (e.get("SBD_WORK_ROOT") or "").strip()
+    uv_cache = (e.get("UV_CACHE_DIR") or "").strip()
+    if work_root:
+        work_real = os.path.realpath(work_root)
+        if not uv_cache:
+            anomalies.append(
+                f"UV_CACHE_DIR is unset while SBD_WORK_ROOT={work_root!r}; "
+                "isolated engine wheels may page off slow root EBS under drop_caches=3."
+            )
+        else:
+            uv_real = os.path.realpath(uv_cache)
+            if uv_real != work_real and not uv_real.startswith(work_real + os.sep):
+                anomalies.append(
+                    f"UV_CACHE_DIR={uv_cache!r} lies outside SBD_WORK_ROOT={work_root!r}; "
+                    "isolated engine wheels may page off a different disk under drop_caches=3."
+                )
+
+    for layout in telemetry.get("physical_layout") or []:
+        if not isinstance(layout, dict):
+            continue
+        n_rows = int(layout.get("num_rows") or 0)
+        n_rgs = int(layout.get("num_row_groups") or 0)
+        min_r = int(layout.get("min_rows_per_rg") or 0)
+        max_r = int(layout.get("max_rows_per_rg") or 0)
+        if n_rgs > 2 and max_r > 0 and n_rows > 0:
+            expected_min_rgs = math.ceil(n_rows / max_r)
+            if min_r < 0.25 * max_r and n_rgs > expected_min_rgs + 1:
+                anomalies.append(
+                    f"Parquet stub row-group fragmentation in {layout.get('filename')}: "
+                    f"{n_rgs} RGs (min={min_r:,}, max={max_r:,}, expected ~{expected_min_rgs} RGs)."
+                )
+
+    frag_dir = os.path.join(pilot_dir, "fragments")
+    init_presence: dict[str, dict[str, bool]] = {}
+    if os.path.isdir(frag_dir):
+        for fname in sorted(os.listdir(frag_dir)):
+            if not fname.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(frag_dir, fname), "r", encoding="utf-8") as fh:
+                    payload = json.load(fh)
+            except (OSError, json.JSONDecodeError):
+                continue
+            meta = payload.get("meta") or {}
+            metrics = payload.get("metrics") or {}
+            params = payload.get("parameters") or {}
+            eng = str(meta.get("engine") or "")
+            asset = str(meta.get("asset") or "")
+            mode = str(params.get("object_store.mode") or "local").lower()
+            has_init = metrics.get("init_seconds") is not None
+            if eng:
+                init_presence.setdefault(eng, {})
+                init_presence[eng][mode] = init_presence[eng].get(mode, False) or has_init
+            dur = metrics.get("duration_seconds")
+            if (
+                mode == "local"
+                and isinstance(dur, (int, float))
+                and dur > 0.15
+                and (asset.endswith("_q0") or asset.endswith("_count"))
+            ):
+                anomalies.append(
+                    f"High local metadata-query floor on {eng} ({asset}): {dur:.3f}s > 0.15s "
+                    "(check cold .so binary demand-paging or warm-touch before timing)."
+                )
+
+    for eng, modes in sorted(init_presence.items()):
+        if modes.get("s3") and ("local" in modes) and not modes.get("local"):
+            anomalies.append(
+                f"Asymmetric init_seconds for engine={eng!r}: present on s3 but missing on local "
+                "(local footer-open may be leaking inside timed duration_seconds)."
+            )
+
+    return anomalies
+
+
 class ExperimentCoordinator:
     """
     Orchestrates the Zero-Copy experiment lifecycle:
@@ -450,6 +537,7 @@ class ExperimentCoordinator:
             os.makedirs(pilot_dest, exist_ok=True)
 
         telemetry = collect_capsule_telemetry(pilot_dest)
+        anomalies = detect_pilot_anomalies(pilot_dest, telemetry)
         matrix = (self.config.get("execution") or {}).get("matrix") or {}
         total_partitions = max(1, len(generate_partition_keys(matrix)))
         pilot_partitions = max(1, len(select_pilot_partitions(generate_partition_keys(matrix))))
@@ -466,14 +554,17 @@ class ExperimentCoordinator:
             "full_replications": orig_reps,
             "pilot_elapsed_seconds": round(pilot_elapsed_s, 2),
             "estimated_full_seconds": est_full_s,
+            "anomalies": anomalies,
             **telemetry,
         }
         with open(os.path.join(pilot_dest, "pilot_report.json"), "w", encoding="utf-8") as fh:
             json.dump(summary, fh, indent=2)
+        for warn in anomalies:
+            print(f"[PILOT WARN] {warn}")
         print(
             f"[PILOT PASSED] {self.exp_id} ({pilot_partitions}/{total_partitions} boundary partitions, "
-            f"{pilot_elapsed_s:.1f}s elapsed, est. full run ~{est_full_s:.0f}s). "
-            f"Report: {pilot_dest}/pilot_report.json"
+            f"{pilot_elapsed_s:.1f}s elapsed, est. full run ~{est_full_s:.0f}s, "
+            f"{len(anomalies)} anomaly warning(s)). Report: {pilot_dest}/pilot_report.json"
         )
         return True
 

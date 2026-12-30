@@ -162,6 +162,7 @@ class CapsuleCard(BaseModel):
     dataset_seed: Optional[int] = None
     matrix_dimensions: Dict[str, List[str]] = Field(default_factory=dict)
     engine_params: Dict[str, str] = Field(default_factory=dict)
+    worker_versions_summary: Optional[str] = None
     environment: CapsuleEnvironment
     host_quietness_summary: Optional[str] = None
     s3_rtt_summary: Optional[str] = None
@@ -513,6 +514,7 @@ def build_capsule_card(
             hq_summary = hq_before or hq_after
 
     s3_info = run_meta.get("s3_info")
+    s3_head_rtt = run_meta.get("s3_head_rtt_ms")
     s3_rtt_summary: Optional[str] = None
     cloud_reproduce_doc: Optional[str] = None
     if isinstance(s3_info, dict) and s3_info.get("warm_head_rtt_median_ms") is not None:
@@ -520,6 +522,22 @@ def build_capsule_card(
         rtt = float(s3_info["warm_head_rtt_median_ms"])
         s3_rtt_summary = f"`{reg}` · warm HEAD RTT median `{rtt:.2f} ms`"
         cloud_reproduce_doc = "../../../../cloud/ec2/README.md"
+    elif isinstance(s3_head_rtt, dict) and s3_head_rtt.get("median_ms") is not None:
+        reg = _sanitize_cell(s3_head_rtt.get("region") or "us-east-1")
+        rtt = float(s3_head_rtt["median_ms"])
+        s3_rtt_summary = f"`{reg}` · warm HEAD RTT median `{rtt:.2f} ms`"
+        cloud_reproduce_doc = "../../../../cloud/ec2/README.md"
+
+    raw_wv = run_meta.get("worker_versions")
+    worker_versions_summary: Optional[str] = None
+    if isinstance(raw_wv, dict) and raw_wv:
+        wv_parts = [
+            f"`{_sanitize_cell(eng)} {_sanitize_cell(ver)}`"
+            for eng, ver in sorted(raw_wv.items())
+            if ver
+        ]
+        if wv_parts:
+            worker_versions_summary = " · ".join(wv_parts)
 
     ts_raw = run_meta.get("timestamp") or run_meta.get("timestamp_utc")
     default_gen = "sqlbenchdag (ec2-c7gd.2xlarge)" if s3_rtt_summary else "sqlbenchdag"
@@ -540,6 +558,7 @@ def build_capsule_card(
         dataset_seed=dataset_seed,
         matrix_dimensions=matrix_dimensions,
         engine_params=engine_params,
+        worker_versions_summary=worker_versions_summary,
         environment=env,
         host_quietness_summary=hq_summary,
         s3_rtt_summary=s3_rtt_summary,

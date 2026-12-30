@@ -213,6 +213,20 @@ def _setup_cloud_s3_views(con, manifest_path: str) -> float:
     return time.perf_counter() - t_init0
 
 
+def _setup_local_external_views(con, manifest_path: str) -> float:
+    """Register local external Parquet views inside init_seconds (symmetric with S3/DataFusion/Lance)."""
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    if not isinstance(manifest, dict) or not manifest:
+        raise ValueError(f"Empty or corrupt DuckDB table manifest: {manifest_path}")
+    t_init0 = time.perf_counter()
+    for tbl_name, tbl_path in sorted(manifest.items()):
+        _assert_safe_identifier(str(tbl_name), "table name")
+        real = os.path.realpath(str(tbl_path))
+        con.read_parquet(real).to_view(str(tbl_name), replace=True)
+    return time.perf_counter() - t_init0
+
+
 def cmd_query(args: argparse.Namespace) -> None:
     import duckdb
 
@@ -227,7 +241,13 @@ def cmd_query(args: argparse.Namespace) -> None:
 
     use_sim_store = bool((os.getenv("SB_OBJECT_STORE_URL") or "").strip())
     use_cloud_s3 = (not use_sim_store) and bool((os.getenv("SB_CLOUD_S3_BUCKET") or "").strip())
-    db_target = ":memory:" if (use_sim_store or use_cloud_s3) else args.db_path
+    use_local_external = (
+        (not use_sim_store)
+        and (not use_cloud_s3)
+        and bool(getattr(args, "local_external_parquet", False))
+        and bool(args.manifest_path)
+    )
+    db_target = ":memory:" if (use_sim_store or use_cloud_s3 or use_local_external) else args.db_path
     with duckdb.connect(db_target, read_only=False) as con:
         _apply_engine_params(con, engine_params)
         init_seconds = None
@@ -239,6 +259,8 @@ def cmd_query(args: argparse.Namespace) -> None:
             if not args.manifest_path:
                 raise ValueError("--manifest-path is required when SB_CLOUD_S3_BUCKET is set")
             init_seconds = _setup_cloud_s3_views(con, args.manifest_path)
+        elif use_local_external:
+            init_seconds = _setup_local_external_views(con, args.manifest_path)
 
         clean_sql = sql.rstrip().rstrip(";").strip()
         if getattr(args, "explain", False):
@@ -255,6 +277,10 @@ def cmd_query(args: argparse.Namespace) -> None:
                 )
             )
             return
+
+        # Zero-data engine warm-touch: fault libduckdb .text pages into RAM after
+        # drop_caches=3 while leaving Parquet/DB data files 100% cold in OS cache.
+        con.sql("SELECT 1").fetchall()
 
         # High-resolution CPU/wall timing
         start_time = time.perf_counter()
@@ -304,7 +330,12 @@ def main() -> None:
     query_parser.add_argument(
         "--manifest-path",
         default=None,
-        help="Optional table-to-parquet manifest JSON for simulated/real object-store reads",
+        help="Optional table-to-parquet manifest JSON for simulated/real object-store or local external reads",
+    )
+    query_parser.add_argument(
+        "--local-external-parquet",
+        action="store_true",
+        help="Register local external Parquet views from --manifest-path in init_seconds",
     )
     query_parser.add_argument("--explain", action="store_true")
 
