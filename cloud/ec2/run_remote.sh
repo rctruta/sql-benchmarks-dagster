@@ -84,7 +84,7 @@ if [ "$DO_BOOTSTRAP" -eq 1 ]; then
   ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "mkdir -p ~/sbd_bootstrap"
   scp "${SSH_OPTS[@]}" "${SCRIPT_DIR}/01_bootstrap.sh" "${REMOTE_USER}@${HOST}:~/sbd_bootstrap/01_bootstrap.sh"
   ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" \
-    "SBD_WORK_ROOT='${WORK_ROOT}' BUCKET_PREFIX='${BUCKET_PREFIX:-sbd-study-a}' SKIP_DFV_BUILD=${SKIP_DFV} bash ~/sbd_bootstrap/01_bootstrap.sh"
+    "SBD_WORK_ROOT='${WORK_ROOT}' BUCKET_PREFIX='${BUCKET_PREFIX:-sbd-study-a}' SKIP_DFV_BUILD=${SKIP_DFV} AUTO_SHUTDOWN_MIN='${AUTO_SHUTDOWN_MIN:-180}' bash ~/sbd_bootstrap/01_bootstrap.sh"
 else
   echo "=== [2/4] Skipping bootstrap (pass --bootstrap on a fresh instance) ==="
 fi
