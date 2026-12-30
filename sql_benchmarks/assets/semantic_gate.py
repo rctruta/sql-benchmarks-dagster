@@ -28,14 +28,15 @@ def make_semantic_gate_asset(benchmark_asset_key):
     def _gate(context: AssetExecutionContext):
         partition_key = context.partition_key
         
-        # 1. Locate the fragment produced by the dependency
-        # matches: benchmark_factory.py:30
+        # 1. Locate the experiment-scoped fragment produced by benchmark_factory.py
         from ..utils.common import load_context
-        ctx = load_context()
+        ctx = load_context() or {}
+        exp_id = (ctx.get("meta") or {}).get("experiment_id") or EXP_ID
         fragment_path = os.path.join(
-            RESULTS_DIR, 
+            RESULTS_DIR,
+            exp_id,
             "fragments",
-            f"{benchmark_name}__{partition_key}.json"
+            f"{benchmark_name}__{partition_key}.json",
         )
         
         # 2. Audit

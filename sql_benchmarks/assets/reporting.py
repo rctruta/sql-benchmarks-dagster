@@ -78,6 +78,10 @@ def parse_fragments_to_records(experiment_id):
                 "Rows": int(params["rows"]) if "rows" in params else None,
                 "Selectivity": float(params.get("derived_selectivity", 0.0) or 0.0)
             }
+            if metrics.get("duration_p95") is not None:
+                row["Duration_P95"] = float(metrics["duration_p95"])
+            if metrics.get("duration_iqr") is not None:
+                row["Duration_IQR"] = float(metrics["duration_iqr"])
             if metrics.get("output_bytes") is not None:
                 row["Output_Bytes"] = int(metrics["output_bytes"])
             if metrics.get("peak_rss_bytes") is not None:

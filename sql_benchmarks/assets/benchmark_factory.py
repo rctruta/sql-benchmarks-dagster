@@ -49,6 +49,28 @@ def _smart_cast(val):
     if isinstance(val, (int, float, bool)): return val
     return str(val)
 
+def _compute_p95(durations):
+    """Return linear-interpolated 95th percentile for a non-empty duration sequence."""
+    ordered = sorted(float(d) for d in durations)
+    n = len(ordered)
+    if n == 1:
+        return ordered[0]
+    pos = 0.95 * (n - 1)
+    lo = int(pos)
+    hi = min(lo + 1, n - 1)
+    frac = pos - lo
+    return ordered[lo] + frac * (ordered[hi] - ordered[lo])
+
+
+def _compute_iqr(durations):
+    """Return interquartile range (Q3 - Q1) for a non-empty duration sequence."""
+    ordered = sorted(float(d) for d in durations)
+    if len(ordered) < 2:
+        return 0.0
+    q1, _q2, q3 = statistics.quantiles(ordered, n=4, method="inclusive")
+    return q3 - q1
+
+
 def write_benchmark_fragment(
     experiment_id,
     run_id,
@@ -74,10 +96,13 @@ def write_benchmark_fragment(
     os.makedirs(os.path.dirname(fragment_path), exist_ok=True)
 
     metrics = {
-        "duration_seconds": statistics.mean(durations),
+        "duration_seconds": statistics.median(durations),
+        "duration_mean": statistics.mean(durations),
+        "duration_p95": _compute_p95(durations),
+        "duration_iqr": _compute_iqr(durations),
         # Raw per-replication measurements: the spread under identical
         # conditions is itself evidence (thermal drift, scheduler noise,
-        # cold-cache approximation). Mean alone hides it.
+        # cold-cache approximation). Median alone hides it.
         "durations_raw": durations,
         "replication_factor": REPLICATION_FACTOR,
     }
@@ -192,7 +217,7 @@ def _write_dnf_fragment(experiment_id, run_id, engine, asset_scoped_name, pk, pa
 
 def _build_asset_metadata(experiment_id, engine, sql, durations, static_meta, dims, extra_metrics):
     meta = {
-        "duration": MetadataValue.float(statistics.mean(durations)),
+        "duration": MetadataValue.float(statistics.median(durations)),
         "sql": MetadataValue.md(f"```sql\n{sql}\n```"),
         "experiment_id": experiment_id,
         "config_engine": engine,

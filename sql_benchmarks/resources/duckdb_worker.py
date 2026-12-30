@@ -23,6 +23,26 @@ DUCKDB_SETTING_KEYS = frozenset({
 })
 
 
+def _peak_rss_bytes(proc_status_path: str = "/proc/self/status") -> int:
+    """Return exact child peak RSS in bytes.
+
+    Prefers Linux ``/proc/self/status`` ``VmHWM`` (immune to POSIX ``fork()``
+    ``ru_maxrss`` inheritance from memory-heavy parent processes), falling back
+    to ``resource.getrusage(RUSAGE_SELF).ru_maxrss`` on macOS / non-Linux.
+    """
+    try:
+        with open(proc_status_path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmHWM:"):
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        return int(parts[1]) * 1024
+    except OSError:
+        pass
+    raw = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    return raw if sys.platform == "darwin" else raw * 1024
+
+
 def _assert_safe_identifier(value: str, label: str) -> None:
     if not _SAFE_IDENTIFIER.match(value):
         raise ValueError(f"Unsafe {label}: '{value}'. Only word characters allowed.")
@@ -138,14 +158,16 @@ def cmd_query(args: argparse.Namespace) -> None:
         end_time = time.perf_counter()
 
         duration = end_time - start_time
-        peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak_rss_bytes = _peak_rss_bytes()
+        peak_rss_legacy = peak_rss_bytes if sys.platform == "darwin" else peak_rss_bytes // 1024
 
         output = {
             "status": "ok",
             "action": "query",
             "duration_seconds": duration,
             "version": duckdb.__version__,
-            "peak_rss": peak_rss,
+            "peak_rss": peak_rss_legacy,
+            "peak_rss_bytes": peak_rss_bytes,
         }
         if init_seconds is not None:
             output["init_seconds"] = init_seconds
