@@ -131,8 +131,26 @@ class LanceClient:
             raise FileNotFoundError(f"Parquet file not found for lance bulk_load: {real_path}")
 
         os.makedirs(self.data_folder, exist_ok=True)
-        dataset_path = self._dataset_path(target_table_name)
         tdef = table_def or {}
+        shared_name = tdef.get("_resolved_lance_dataset_name")
+        if shared_name:
+            if not _SAFE_IDENT_RE.match(str(shared_name)):
+                raise ValueError(f"Invalid shared Lance dataset identifier: {shared_name!r}")
+            dataset_path = self._dataset_path(str(shared_name))
+            if os.path.isdir(os.path.join(dataset_path, "_versions")):
+                manifest = self._load_manifest(partition_key)
+                manifest[target_table_name] = dataset_path
+                manifest_path = self._manifest_path(partition_key)
+                with open(manifest_path, "w", encoding="utf-8") as fh:
+                    json.dump(manifest, fh, indent=2, sort_keys=True)
+                logger.info(
+                    "Lance bulk_load reusing existing shared dataset %s for table=%s",
+                    dataset_path,
+                    target_table_name,
+                )
+                return
+        else:
+            dataset_path = self._dataset_path(target_table_name)
         storage_version = str(tdef.get("lance_storage_version", "stable"))
         compression = str(tdef.get("lance_compression", "zstd"))
 

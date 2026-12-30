@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import json
 import logging
 import os
 import re
@@ -269,11 +270,20 @@ class RealS3ObjectStoreContext:
         target_real = os.path.realpath(local_path)
         env = _minimal_aws_env(self.config.region)
         if os.path.isdir(target_real):
-            subprocess.run(
-                ["aws", "s3", "sync", "--only-show-errors", target_real, s3_uri],
+            # Skip redundant sync when a shared `.lance` dataset already has `_versions/` on S3
+            versions_prefix = s3_uri.rstrip("/") + "/_versions/"
+            ls_check = subprocess.run(
+                ["aws", "s3", "ls", versions_prefix],
                 env=env,
-                check=True,
+                capture_output=True,
+                text=True,
             )
+            if ls_check.returncode != 0 or not ls_check.stdout.strip():
+                subprocess.run(
+                    ["aws", "s3", "sync", "--only-show-errors", target_real, s3_uri],
+                    env=env,
+                    check=True,
+                )
         else:
             key = s3_uri.split(f"s3://{self.config.bucket}/", 1)[1]
             head = subprocess.run(
@@ -324,6 +334,17 @@ class RealS3ObjectStoreContext:
             for entry in sorted(os.listdir(lance_dir)):
                 if entry.endswith(suffix_l):
                     uploaded.append(self.ensure_uploaded(os.path.join(lance_dir, entry)))
+            # Also honor shared `.lance` dataset paths recorded in this partition's manifest
+            manifest_path = os.path.join(lance_dir, f"tables_{partition_key}.json")
+            try:
+                with open(manifest_path, "r", encoding="utf-8") as fh:
+                    manifest = json.load(fh)
+            except (OSError, json.JSONDecodeError):
+                manifest = {}
+            if isinstance(manifest, dict):
+                for ds_path in sorted(set(str(v) for v in manifest.values())):
+                    if os.path.isdir(ds_path):
+                        uploaded.append(self.ensure_uploaded(ds_path))
         return uploaded
 
     def reset_metrics(self) -> None:

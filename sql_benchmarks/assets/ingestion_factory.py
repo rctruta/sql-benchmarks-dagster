@@ -3,7 +3,7 @@ import yaml
 from dagster import asset, AssetExecutionContext
 from typing import List
 from ..constants import DATA_DIR, EXPERIMENTS_DIR, ACTIVE_CONFIG_PATH
-from ..partitions import partitions_def
+from ..partitions import partitions_def, SCENARIO_CONFIG
 from ..utils.common import load_context, get_engine_asset_prefix, get_scoped_asset_name
 from ..utils.paths import safe_join
 
@@ -69,11 +69,19 @@ def make_ingestion_asset(engine: str, table_name: str):
         context.log.info(f"Ingesting {parquet_path} into {engine} table '{target_table_name}'...")
 
         # 4. Use the polymorphic bulk_load method
+        tdef = TABLES_CONFIG.get(table_name)
+        if isinstance(tdef, dict) and tdef.get("lance_shared_dims"):
+            params = SCENARIO_CONFIG.get(partition_key, {})
+            shared_dims = tdef["lance_shared_dims"]
+            if isinstance(shared_dims, list) and all(d in params for d in shared_dims):
+                tdef = dict(tdef)
+                suffix = "_".join(str(params[d]) for d in shared_dims)
+                tdef["_resolved_lance_dataset_name"] = f"{table_name}_{suffix}"
         db.bulk_load(
             filepath=parquet_path,
             table_name=target_table_name,
             partition_key=partition_key,
-            table_def=TABLES_CONFIG.get(table_name),
+            table_def=tdef,
         )
         
         return None 

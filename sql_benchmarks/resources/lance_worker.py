@@ -116,15 +116,27 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
     if compression not in _ALLOWED_COMPRESSIONS:
         raise ValueError(f"Unsupported Lance compression: {compression!r}")
 
-    tbl = pq.read_table(filepath)
+    pf = pq.ParquetFile(filepath)
+    base_schema = pf.schema_arrow
+    num_rows = int(pf.metadata.num_rows)
+    num_columns = len(base_schema)
+
     if compression != "none":
         meta = {"lance-encoding:compression": compression}
         fields = []
-        for f in tbl.schema:
+        for f in base_schema:
             merged = dict(f.metadata or {})
             merged.update({k.encode("utf-8"): v.encode("utf-8") for k, v in meta.items()})
             fields.append(pa.field(f.name, f.type, nullable=f.nullable, metadata=merged))
-        tbl = tbl.cast(pa.schema(fields))
+        target_schema = pa.schema(fields)
+    else:
+        target_schema = base_schema
+
+    def _batch_stream():
+        for batch in pf.iter_batches(batch_size=131_072):
+            yield pa.RecordBatch.from_arrays(batch.columns, schema=target_schema)
+
+    reader = pa.RecordBatchReader.from_batches(target_schema, _batch_stream())
 
     t0 = time.perf_counter()
     write_kwargs: Dict[str, Any] = {
@@ -135,7 +147,7 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
         write_kwargs["max_rows_per_file"] = int(args.max_rows_per_file)
     if args.max_rows_per_group:
         write_kwargs["max_rows_per_group"] = int(args.max_rows_per_group)
-    lance.write_dataset(tbl, dataset_path, **write_kwargs)
+    lance.write_dataset(reader, dataset_path, **write_kwargs)
     duration = time.perf_counter() - t0
 
     output = {
@@ -143,8 +155,8 @@ def cmd_bulk_load(args: argparse.Namespace) -> None:
         "action": "bulk_load",
         "table": args.table_name,
         "dataset_path": dataset_path,
-        "row_count": int(tbl.num_rows),
-        "num_columns": int(tbl.num_columns),
+        "row_count": num_rows,
+        "num_columns": num_columns,
         "duration_seconds": round(duration, 6),
         "output_bytes": _dir_size_bytes(dataset_path),
         "peak_rss_bytes": _peak_rss_bytes(),
