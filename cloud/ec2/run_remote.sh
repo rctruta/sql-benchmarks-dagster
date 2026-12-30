@@ -31,6 +31,7 @@ SKIP_DFV=0
 DO_TEARDOWN=0
 DO_PILOT=0
 DO_RESUME=0
+PREPARE_DATASET=""
 REMOTE_USER="${SBD_EC2_USER:-ubuntu}"
 WORK_ROOT="${SBD_WORK_ROOT:-/mnt/nvme}"
 BUCKET_PREFIX="${BUCKET_PREFIX:-}"
@@ -43,6 +44,14 @@ while [ "$#" -gt 0 ]; do
     --teardown)  DO_TEARDOWN=1 ;;
     --pilot)     DO_PILOT=1 ;;
     --resume)    DO_RESUME=1 ;;
+    --prepare)
+      shift
+      PREPARE_DATASET="${1:-}"
+      if [ "$PREPARE_DATASET" != "bluesky" ] && [ "$PREPARE_DATASET" != "clickbench" ]; then
+        echo "ERROR: --prepare expects 'bluesky' or 'clickbench', got '${PREPARE_DATASET}'" >&2
+        exit 2
+      fi
+      ;;
     *)
       echo "Unknown option: $1" >&2
       exit 2
@@ -75,7 +84,7 @@ if [ "$DO_BOOTSTRAP" -eq 1 ]; then
   ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" "mkdir -p ~/sbd_bootstrap"
   scp "${SSH_OPTS[@]}" "${SCRIPT_DIR}/01_bootstrap.sh" "${REMOTE_USER}@${HOST}:~/sbd_bootstrap/01_bootstrap.sh"
   ssh "${SSH_OPTS[@]}" "${REMOTE_USER}@${HOST}" \
-    "SBD_WORK_ROOT='${WORK_ROOT}' BUCKET_PREFIX='${BUCKET_PREFIX:-sbd-study-a}' SKIP_DFV_BUILD=${SKIP_DFV} bash ~/sbd_bootstrap/01_bootstrap.sh"
+    "SBD_WORK_ROOT='${WORK_ROOT}' BUCKET_PREFIX='${BUCKET_PREFIX:-sbd-study-a}' SKIP_DFV_BUILD=${SKIP_DFV} AUTO_SHUTDOWN_MIN='${AUTO_SHUTDOWN_MIN:-180}' bash ~/sbd_bootstrap/01_bootstrap.sh"
 else
   echo "=== [2/4] Skipping bootstrap (pass --bootstrap on a fresh instance) ==="
 fi
@@ -91,13 +100,26 @@ if [ -n "${BUCKET_PREFIX}" ]; then
 fi
 export SBD_S3_BUCKET="\${SBD_STUDY_BUCKET}"
 export SB_DATA_DIR="\${SBD_CLOUD_DIR}/sbd_data"
-mkdir -p "\$SB_DATA_DIR"
+export SBD_BLUESKY_DIR="\${SBD_CLOUD_DIR}/datasets/bluesky"
+export SBD_CLICKBENCH_DIR="\${SBD_CLOUD_DIR}/datasets/clickbench"
+if [ -n "\${DFV_BIN:-}" ]; then
+  export SB_DFV_BIN="\${DFV_BIN}"
+fi
+mkdir -p "\$SB_DATA_DIR" "\$SBD_BLUESKY_DIR" "\$SBD_CLICKBENCH_DIR"
 
 cd "\$SBD_REPO"
 git fetch origin main --quiet
 git checkout main --quiet
 git pull --ff-only origin main --quiet
 uv sync --quiet
+
+if [ -n "${PREPARE_DATASET}" ]; then
+  if [ "${PREPARE_DATASET}" = "bluesky" ]; then
+    uv run python cloud/ec2/prepare_datasets.py --dataset bluesky --out-dir "\$SBD_BLUESKY_DIR" 1>&2
+  else
+    uv run python cloud/ec2/prepare_datasets.py --dataset clickbench --out-dir "\$SBD_CLICKBENCH_DIR" 1>&2
+  fi
+fi
 
 if ! aws s3api head-bucket --bucket "\$SBD_S3_BUCKET" 2>/dev/null; then
   aws s3 mb "s3://\$SBD_S3_BUCKET" --region "\$AWS_REGION" >/dev/null

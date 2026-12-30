@@ -1,13 +1,14 @@
 meta:
-  name: "Bluesky Parquet Variant Row-Group Scaling (NVMe cold_os vs Same-Region S3, n=4 ABBA)"
+  name: "Bluesky Parquet Variant Row-Group Scaling (NVMe cold_os vs Same-Region S3, All 7 Queries, n=3 ABBA)"
   tier: verified
   description: >-
     Native sqlbenchdag contract for Study A: scales real ClickHouse JSONBench Bluesky
-    Parquet Variant files (zstd(3), 6-field sparse) from 1M to 16M rows across rg64k,
+    Parquet Variant files (zstd(3), 7-field sparse including camelCase createdAt) from 1M to 16M rows across rg64k,
     rg256k, and rg1m on true-cold local NVMe (cache_mode: cold_os) vs live same-region
-    AWS S3 across DataFusion Variant (dfv) and DuckDB 2.0 with symmetric ABBA interleaving,
-    row-count parity enforcement, verbatim EXPLAIN ANALYZE capture, physical Parquet layout
-    audit, and sealed BenchPlot cube.json export.
+    AWS S3 across DataFusion Variant (dfv) and DuckDB 2.0 over all 5 official JSONBench
+    queries (q1-q5) plus diagnostic sparse/unshredded probes (q6-q7) with symmetric ABBA
+    interleaving, row-count parity enforcement, verbatim EXPLAIN ANALYZE capture,
+    physical Parquet layout audit, raw_runs.csv, and sealed BenchPlot cube.json export.
 
 dataset:
   source: sql_benchmarks.plugins.data_sources.passthrough_parquet_loader
@@ -39,7 +40,7 @@ execution:
   engines:
     - dfv
     - duckdb_2_0
-  replication: 4
+  replication: 3
   interleaved: true
   interleave_strategy: abba
   cache_mode: cold_os

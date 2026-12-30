@@ -40,7 +40,7 @@ def test_smoke_ec2_yaml_validates_compiles_and_hashes_cleanly() -> None:
 def test_clickbench_hits_queries_use_jinja_table_placeholders() -> None:
     cb_root = REPO_ROOT / "sql_benchmarks" / "scripts" / "sql" / "clickbench_hits"
     sql_files = sorted(cb_root.glob("*/*.sql"))
-    assert len(sql_files) == 15
+    assert len(sql_files) == 24
     for sf in sql_files:
         text = sf.read_text(encoding="utf-8")
         assert "{{ hits_table }}" in text, f"{sf} missing {{{{ hits_table }}}} placeholder"
