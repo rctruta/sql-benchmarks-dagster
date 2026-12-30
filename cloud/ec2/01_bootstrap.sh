@@ -54,7 +54,8 @@ else
   fi
 fi
 sudo chown -R "$USER:$USER" "$NVME_MOUNT"
-mkdir -p "$WORK_DIR/sbd_data" "$NVME_MOUNT/cargo-target" "$NVME_MOUNT/tmp"
+mkdir -p "$WORK_DIR/sbd_data" "$NVME_MOUNT/cargo-target" "$NVME_MOUNT/tmp" "$NVME_MOUNT/uv-cache"
+export UV_CACHE_DIR="${NVME_MOUNT}/uv-cache"
 df -h / "$NVME_MOUNT"
 
 echo "=== [3/6] Installing system tools (build-essential, awscli, uv, rustup) ==="
@@ -149,6 +150,7 @@ export DFV_BIN="${DFV_BIN}"
 export DFV_COMMIT="${RESOLVED_DFV_COMMIT}"
 export SBD_REPO="${SBD_REPO}"
 export TMPDIR="${NVME_MOUNT}/tmp"
+export UV_CACHE_DIR="${NVME_MOUNT}/uv-cache"
 EOF
 
 echo ""

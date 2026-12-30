@@ -98,7 +98,7 @@ def _humanize_dim_label(key: str) -> str:
 
 
 def _sort_dim_values(values: List[str]) -> List[str]:
-    """Order scale-like ('1m', '4m', 'rg64k', '1000') values numerically when possible."""
+    """Order scale-like ('1m', '4m', 'rg64k') and query-like ('q0', 'q2', 'q19') values numerically."""
     scale_mult = {"k": 1_000, "m": 1_000_000, "g": 1_000_000_000}
 
     def _key(v: str):
@@ -110,6 +110,9 @@ def _sort_dim_values(values: List[str]) -> List[str]:
         m = re.fullmatch(r"(?:rg)?(\d+(?:\.\d+)?)([kmg])", low)
         if m:
             return (0, float(m.group(1)) * scale_mult[m.group(2)], v)
+        qm = re.fullmatch(r"([a-z_]+)(\d+)(.*)", low)
+        if qm:
+            return (0, float(qm.group(2)), f"{qm.group(1)}|{qm.group(3)}|{v}")
         return (1, 0.0, v)
 
     return sorted(values, key=_key)

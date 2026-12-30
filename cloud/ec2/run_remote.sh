@@ -226,10 +226,11 @@ export SBD_S3_BUCKET="\${SBD_STUDY_BUCKET}"
 export SB_DATA_DIR="\${SBD_CLOUD_DIR}/sbd_data"
 export SBD_BLUESKY_DIR="\${SBD_CLOUD_DIR}/datasets/bluesky"
 export SBD_CLICKBENCH_DIR="\${SBD_CLOUD_DIR}/datasets/clickbench"
+export UV_CACHE_DIR="\${SBD_WORK_ROOT:-/mnt/nvme}/uv-cache"
 if [ -n "\${DFV_BIN:-}" ]; then
   export SB_DFV_BIN="\${DFV_BIN}"
 fi
-mkdir -p "\$SB_DATA_DIR" "\$SBD_BLUESKY_DIR" "\$SBD_CLICKBENCH_DIR"
+mkdir -p "\$SB_DATA_DIR" "\$SBD_BLUESKY_DIR" "\$SBD_CLICKBENCH_DIR" "\$UV_CACHE_DIR"
 
 cd "\$SBD_REPO"
 git fetch origin main --quiet

@@ -43,6 +43,9 @@
   - `{{ eng }}`: `{{ params }}`
 {% endfor %}
 {% endif %}
+{% if card.worker_versions_summary %}
+- **Engine workers:** {{ card.worker_versions_summary }}
+{% endif %}
 - **Environment:** {{ card.environment_summary }}
 {% if card.s3_rtt_summary %}
 - **Cloud Object Store:** {{ card.s3_rtt_summary }}

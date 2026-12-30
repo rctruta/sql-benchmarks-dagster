@@ -356,6 +356,10 @@ def cmd_query(args: argparse.Namespace) -> None:
         t1 = time.perf_counter()
         mode = "take"
     else:
+        # Zero-data engine warm-touch: fault Lance/DataFusion SQL planner .so pages
+        # into RAM after drop_caches=3 while leaving .lance data files 100% cold.
+        ds.sql("SELECT 1").table_name(tbl_name).build().to_stream_reader().read_all()
+
         # Execute SQL via Lance's embedded Rust DataFusion engine (`ds.sql`)
         # Strip trailing semicolons which Lance's SQL builder does not expect
         clean_sql = sql.rstrip().rstrip(";").strip()

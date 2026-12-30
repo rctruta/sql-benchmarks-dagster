@@ -134,6 +134,12 @@ class DuckDBVersionClient:
                 f"{result.stderr or result.stdout}"
             )
         self._record_manifest(partition_key, target_table_name, filepath)
+        ext_marker = self._get_manifest_path(partition_key) + ".external"
+        if (table_def or {}).get("external_parquet"):
+            with open(ext_marker, "w", encoding="utf-8") as fh:
+                fh.write("1\n")
+        elif os.path.exists(ext_marker):
+            os.remove(ext_marker)
         lines = [line.strip() for line in result.stdout.strip().splitlines() if line.strip()]
         if lines:
             try:
@@ -183,6 +189,8 @@ class DuckDBVersionClient:
         manifest_path = self._get_manifest_path(partition_key)
         if os.getenv("SB_OBJECT_STORE_URL") or os.getenv("SB_CLOUD_S3_BUCKET"):
             cmd.extend(["--manifest-path", manifest_path])
+        elif os.path.isfile(manifest_path + ".external"):
+            cmd.extend(["--manifest-path", manifest_path, "--local-external-parquet"])
         if engine_params:
             cmd.extend(["--engine-params", json.dumps(engine_params)])
 
@@ -255,6 +263,8 @@ class DuckDBVersionClient:
         manifest_path = self._get_manifest_path(partition_key)
         if os.getenv("SB_OBJECT_STORE_URL") or os.getenv("SB_CLOUD_S3_BUCKET"):
             cmd.extend(["--manifest-path", manifest_path])
+        elif os.path.isfile(manifest_path + ".external"):
+            cmd.extend(["--manifest-path", manifest_path, "--local-external-parquet"])
         if engine_params:
             cmd.extend(["--engine-params", json.dumps(engine_params)])
         result = subprocess.run(cmd, input=sql, capture_output=True, text=True)
