@@ -66,6 +66,17 @@ class DuckDBEngine(ConfigurableResource):
         
         thrash_os_cache()
 
+    def capture_explain(
+        self,
+        sql: str,
+        partition_key: str,
+        engine_params: Dict[str, Any] = None,
+    ) -> Optional[str]:
+        client = self._get_client()
+        if hasattr(client, "capture_explain"):
+            return client.capture_explain(sql=sql, partition_key=partition_key, engine_params=engine_params)
+        return None
+
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
         """Expose auxiliary telemetry (e.g. peak_rss_bytes) when running an isolated worker."""
         client = self._get_client()

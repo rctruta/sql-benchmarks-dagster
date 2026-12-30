@@ -234,6 +234,7 @@ class LanceClient:
             "peak_rss_bytes": int(payload["peak_rss_bytes"]),
             "init_seconds": float(payload["init_seconds"]),
             "row_count": int(payload["row_count"]),
+            "result_hash": payload.get("result_hash"),
             "pylance_version": str(payload.get("version", self.pylance_version)),
         }
         bulk_meta = _BULK_LOAD_METRICS.get(cache_key)
@@ -242,6 +243,27 @@ class LanceClient:
             metrics["write_seconds"] = bulk_meta["write_seconds"]
         _LAST_RUN_METRICS[cache_key] = metrics
         return duration
+
+    def capture_explain(
+        self,
+        sql: str,
+        partition_key: str,
+        engine_params: Optional[Dict[str, Any]] = None,
+    ) -> Optional[str]:
+        """Capture verbatim Lance query plan outside timed reps."""
+        params = _validate_lance_params(engine_params)
+        manifest_path = self._manifest_path(partition_key)
+        cmd = [*self._base_worker_cmd(), "query", "--manifest-path", manifest_path, "--explain"]
+        if params:
+            cmd.extend(["--engine-params", json.dumps(params)])
+        result = subprocess.run(cmd, input=sql, capture_output=True, text=True)
+        if result.returncode != 0:
+            return None
+        lines = [line.strip() for line in result.stdout.strip().splitlines() if line.strip()]
+        if not lines:
+            return None
+        payload = json.loads(lines[-1])
+        return str(payload.get("explain_text") or "")
 
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")

@@ -33,6 +33,7 @@ def validate_experiment_config(config: dict, source_label: str = "config") -> No
     _check_table_rows_are_aliases(config, source_label)
     _check_memory_limits_fit_host(config, source_label)
     _check_object_store_config(config, source_label)
+    _check_cache_and_parity_config(config, source_label)
     _check_interleave_config(config, source_label)
     _check_query_placeholders_bind(config, source_label)
 
@@ -290,10 +291,34 @@ def _check_memory_limits_fit_host(config: dict, source_label: str) -> None:
             )
 
 
-def _check_object_store_config(config: dict, source_label: str) -> None:
-    """Validate static `execution.engine_params.object_store` and matrix `object_store.*` dims."""
+def _validate_single_object_store_cfg(cfg: dict, source_label: str) -> None:
+    from .utils.cloud_s3 import CloudS3Config, resolve_storage_mode
     from .utils.simulated_object_store import ObjectStoreProxyConfig
 
+    try:
+        mode = resolve_storage_mode(cfg)
+    except ValueError as exc:
+        raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+
+    if mode == "local":
+        return
+    if mode == "s3":
+        try:
+            CloudS3Config.from_dict(cfg, allow_env_placeholder=True)
+        except ValueError as exc:
+            raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+        return
+
+    # Simulated loopback proxy mode: strip `mode` before passing to ObjectStoreProxyConfig
+    sim_cfg = {k: v for k, v in cfg.items() if k != "mode"}
+    try:
+        ObjectStoreProxyConfig.from_dict(sim_cfg)
+    except ValueError as exc:
+        raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+
+
+def _check_object_store_config(config: dict, source_label: str) -> None:
+    """Validate static `execution.engine_params.object_store` and matrix `object_store.*` dims."""
     execution = config.get("execution") or {}
     static_os = (execution.get("engine_params") or {}).get("object_store")
     matrix = execution.get("matrix") or {}
@@ -310,21 +335,49 @@ def _check_object_store_config(config: dict, source_label: str) -> None:
         raise ValueError(
             f"SEMANTIC ERROR in {source_label}: execution.engine_params.object_store must be a mapping."
         )
-    if base:
-        try:
-            ObjectStoreProxyConfig.from_dict(base)
-        except ValueError as exc:
-            raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+    # If mode is swept in the matrix (e.g. [local, s3]), validate every merged point below;
+    # otherwise validate the static base directly.
+    if base and "mode" not in matrix_os_dims:
+        _validate_single_object_store_cfg(base, source_label)
     for key, values in matrix_os_dims.items():
         dim_map = definitions.get(f"object_store.{key}") or {}
         for raw_val in values or []:
             resolved = dim_map.get(raw_val, raw_val) if isinstance(dim_map, dict) else raw_val
             merged = dict(base or {})
             merged[key] = resolved
-            try:
-                ObjectStoreProxyConfig.from_dict(merged)
-            except ValueError as exc:
-                raise ValueError(f"SEMANTIC ERROR in {source_label}: {exc}") from exc
+            _validate_single_object_store_cfg(merged, source_label)
+
+
+def _check_cache_and_parity_config(config: dict, source_label: str) -> None:
+    """Validate optional `execution.cache_mode`, `warmup_replications`, `parity`, `capture_explain`."""
+    from .utils.cloud_s3 import ALLOWED_CACHE_MODES, ALLOWED_PARITY_MODES
+
+    execution = config.get("execution") or {}
+    cache_mode = execution.get("cache_mode")
+    if cache_mode is not None:
+        if not isinstance(cache_mode, str) or cache_mode.strip().lower() not in ALLOWED_CACHE_MODES:
+            raise ValueError(
+                f"SEMANTIC ERROR in {source_label}: invalid execution.cache_mode {cache_mode!r}. "
+                f"Allowed: {sorted(ALLOWED_CACHE_MODES)}"
+            )
+    warmup = execution.get("warmup_replications")
+    if warmup is not None:
+        if isinstance(warmup, bool) or not isinstance(warmup, int) or warmup < 0:
+            raise ValueError(
+                f"SEMANTIC ERROR in {source_label}: execution.warmup_replications must be a non-negative integer, got {warmup!r}"
+            )
+    parity = execution.get("parity")
+    if parity is not None:
+        if not isinstance(parity, str) or parity.strip().lower() not in ALLOWED_PARITY_MODES:
+            raise ValueError(
+                f"SEMANTIC ERROR in {source_label}: invalid execution.parity {parity!r}. "
+                f"Allowed: {sorted(ALLOWED_PARITY_MODES)}"
+            )
+    capture_explain = execution.get("capture_explain")
+    if capture_explain is not None and not isinstance(capture_explain, bool):
+        raise ValueError(
+            f"SEMANTIC ERROR in {source_label}: execution.capture_explain must be a boolean, got {capture_explain!r}"
+        )
 
 
 def _check_interleave_config(config: dict, source_label: str) -> None:

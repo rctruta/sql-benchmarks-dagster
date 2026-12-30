@@ -16,7 +16,10 @@ Timing contract (exact parity with duckdb_worker.py and dfv_client.py):
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
+import hashlib
 import json
+import math
 import os
 import re
 import resource
@@ -166,42 +169,95 @@ def _resolve_target_table(sql: str, manifest: Dict[str, str], explicit_table: st
     raise ValueError(f"Could not match any manifest table {sorted(manifest)} in SQL query.")
 
 
+def _norm_cell(val: Any) -> str:
+    if val is None:
+        return "NULL"
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, Decimal):
+        val = float(val)
+    if isinstance(val, float):
+        if math.isnan(val):
+            return "NaN"
+        if math.isinf(val):
+            return "Inf" if val > 0 else "-Inf"
+        return f"{0.0 if val == 0.0 else val:.6g}"
+    if isinstance(val, (bytes, bytearray, memoryview)):
+        return bytes(val).hex()
+    return str(val)
+
+
+def _compute_table_digest(tbl: Any, max_rows: int = 10_000) -> tuple[int, str | None]:
+    n = int(tbl.num_rows)
+    if n > max_rows:
+        return n, None
+    py_cols = [col.to_pylist() for col in tbl.columns]
+    encoded = sorted("\x1f".join(_norm_cell(col[idx]) for col in py_cols) for idx in range(n))
+    return n, hashlib.sha256("\x1e".join(encoded).encode("utf-8")).hexdigest()[:16]
+
+
 def _open_lance_dataset(lance_mod: Any, ds_path: str) -> Any:
-    """Open local `.lance` dataset or S3 URI over the loopback simulated object store."""
+    """Open local `.lance` dataset, loopback simulated S3, or real cloud S3 URI."""
     raw_url = (os.getenv("SB_OBJECT_STORE_URL") or "").strip().rstrip("/")
-    if not raw_url:
-        return lance_mod.dataset(ds_path)
-    match = _LOOPBACK_URL_RE.fullmatch(raw_url)
-    if not match or not (1 <= int(match.group(1)) <= 65535):
-        raise ValueError(
-            f"Refusing non-loopback SB_OBJECT_STORE_URL {raw_url!r}; "
-            "only http://127.0.0.1:<port> is permitted."
+    if raw_url:
+        match = _LOOPBACK_URL_RE.fullmatch(raw_url)
+        if not match or not (1 <= int(match.group(1)) <= 65535):
+            raise ValueError(
+                f"Refusing non-loopback SB_OBJECT_STORE_URL {raw_url!r}; "
+                "only http://127.0.0.1:<port> is permitted."
+            )
+        root = os.getenv("SB_OBJECT_STORE_ROOT") or ""
+        if not root:
+            raise ValueError("SB_OBJECT_STORE_ROOT is required when SB_OBJECT_STORE_URL is set")
+        root_real = os.path.realpath(root)
+        ds_real = os.path.realpath(ds_path)
+        if ds_real != root_real and not ds_real.startswith(root_real + os.sep):
+            raise ValueError(f"Lance dataset {ds_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}")
+        bucket = (os.getenv("SB_OBJECT_STORE_BUCKET") or "bench").strip()
+        ephemeral_token = (os.getenv("SB_OBJECT_STORE_TOKEN") or "").strip()
+        if not ephemeral_token:
+            raise ValueError("SB_OBJECT_STORE_TOKEN is required when SB_OBJECT_STORE_URL is set")
+        rel = os.path.relpath(ds_real, root_real).replace(os.sep, "/").lstrip("/")
+        s3_uri = f"s3://{bucket}/{rel}"
+        return lance_mod.dataset(
+            s3_uri,
+            storage_options={
+                "aws_endpoint": raw_url,
+                "allow_http": "true",
+                "aws_skip_signature": "true",
+                "aws_access_key_id": ephemeral_token,
+                "aws_secret_access_key": ephemeral_token,
+                "aws_region": "us-east-1",
+                "aws_virtual_hosted_style_request": "false",
+            },
         )
-    root = os.getenv("SB_OBJECT_STORE_ROOT") or ""
-    if not root:
-        raise ValueError("SB_OBJECT_STORE_ROOT is required when SB_OBJECT_STORE_URL is set")
-    root_real = os.path.realpath(root)
-    ds_real = os.path.realpath(ds_path)
-    if os.path.commonpath([root_real, ds_real]) != root_real:
-        raise ValueError(f"Lance dataset {ds_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}")
-    bucket = (os.getenv("SB_OBJECT_STORE_BUCKET") or "bench").strip()
-    ephemeral_token = (os.getenv("SB_OBJECT_STORE_TOKEN") or "").strip()
-    if not ephemeral_token:
-        raise ValueError("SB_OBJECT_STORE_TOKEN is required when SB_OBJECT_STORE_URL is set")
-    rel = os.path.relpath(ds_real, root_real).replace(os.sep, "/")
-    s3_uri = f"s3://{bucket}/{rel}"
-    return lance_mod.dataset(
-        s3_uri,
-        storage_options={
-            "aws_endpoint": raw_url,
-            "allow_http": "true",
-            "aws_skip_signature": "true",
-            "aws_access_key_id": ephemeral_token,
-            "aws_secret_access_key": ephemeral_token,
-            "aws_region": "us-east-1",
-            "aws_virtual_hosted_style_request": "false",
-        },
-    )
+
+    cloud_bucket = (os.getenv("SB_CLOUD_S3_BUCKET") or "").strip()
+    if cloud_bucket:
+        root = os.getenv("SB_CLOUD_S3_ROOT") or ""
+        if not root:
+            raise ValueError("SB_CLOUD_S3_ROOT is required when SB_CLOUD_S3_BUCKET is set")
+        root_real = os.path.realpath(root)
+        ds_real = os.path.realpath(ds_path)
+        if ds_real != root_real and not ds_real.startswith(root_real + os.sep):
+            raise ValueError(f"Lance dataset {ds_path!r} lies outside SB_CLOUD_S3_ROOT {root_real!r}")
+        prefix = (os.getenv("SB_CLOUD_S3_PREFIX") or "").strip().strip("/")
+        region = (os.getenv("SB_CLOUD_S3_REGION") or os.getenv("AWS_REGION") or "us-east-1").strip()
+        rel = os.path.relpath(ds_real, root_real).replace(os.sep, "/").lstrip("/")
+        key = f"{prefix}/{rel}" if prefix else rel
+        s3_uri = f"s3://{cloud_bucket}/{key}"
+        storage_opts: Dict[str, str] = {"aws_region": region}
+        if os.environ.get("AWS_ACCESS_KEY_ID"):
+            storage_opts["aws_access_key_id"] = os.environ["AWS_ACCESS_KEY_ID"]
+        if os.environ.get("AWS_SECRET_ACCESS_KEY"):
+            storage_opts["aws_secret_access_key"] = os.environ["AWS_SECRET_ACCESS_KEY"]
+        if os.environ.get("AWS_SESSION_TOKEN"):
+            storage_opts["aws_session_token"] = os.environ["AWS_SESSION_TOKEN"]
+        return lance_mod.dataset(s3_uri, storage_options=storage_opts)
+
+    return lance_mod.dataset(ds_path)
 
 
 def cmd_query(args: argparse.Namespace) -> None:
@@ -231,6 +287,26 @@ def cmd_query(args: argparse.Namespace) -> None:
     ds = _open_lance_dataset(lance, ds_path)
     t_init1 = time.perf_counter()
     init_seconds = t_init1 - t_init0
+
+    if getattr(args, "explain", False):
+        if take_spec is not None:
+            explain_text = f"LANCE_TAKE table={tbl_name} spec={json.dumps(take_spec, sort_keys=True)}"
+        else:
+            clean_sql = sql.rstrip().rstrip(";").strip()
+            q = ds.sql(clean_sql).table_name(tbl_name).build()
+            explain_fn = getattr(q, "explain_plan", None)
+            explain_text = str(explain_fn(verbose=True)) if callable(explain_fn) else str(q)
+        print(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "action": "explain",
+                    "explain_text": explain_text,
+                    "version": getattr(lance, "__version__", "unknown"),
+                }
+            )
+        )
+        return
 
     if take_spec is not None:
         raw_cols = take_spec.get("columns", "")
@@ -266,6 +342,7 @@ def cmd_query(args: argparse.Namespace) -> None:
         mode = "sql"
 
     duration = t1 - t0
+    row_count, result_hash = _compute_table_digest(result_tbl)
     output = {
         "status": "ok",
         "action": "query",
@@ -273,7 +350,8 @@ def cmd_query(args: argparse.Namespace) -> None:
         "table": tbl_name,
         "duration_seconds": duration,
         "init_seconds": init_seconds,
-        "row_count": int(result_tbl.num_rows),
+        "row_count": row_count,
+        "result_hash": result_hash,
         "num_columns": int(result_tbl.num_columns),
         "peak_rss_bytes": _peak_rss_bytes(),
         "version": getattr(lance, "__version__", "unknown"),
@@ -298,6 +376,7 @@ def main() -> None:
     p_q.add_argument("--manifest-path", required=True)
     p_q.add_argument("--sql", default=None)
     p_q.add_argument("--engine-params", default=None)
+    p_q.add_argument("--explain", action="store_true")
 
     args = parser.parse_args()
     try:

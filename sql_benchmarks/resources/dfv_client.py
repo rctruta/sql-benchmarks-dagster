@@ -37,6 +37,7 @@ logger = logging.getLogger("dagster")
 _LAST_OUTPUT_BYTES: Dict[tuple[str, str], Optional[int]] = {}
 _LAST_PEAK_RSS_BYTES: Dict[tuple[str, str], Optional[int]] = {}
 _LAST_INIT_SECONDS: Dict[tuple[str, str], Optional[float]] = {}
+_LAST_ROW_COUNT: Dict[tuple[str, str], Optional[int]] = {}
 
 
 def _run_with_child_rusage(cmd: list[str], cwd: str) -> tuple[int, str, str, Optional[int]]:
@@ -90,6 +91,16 @@ _DFV_ERROR_RE = re.compile(
 _DFV_ELAPSED_RE = re.compile(
     r"(?m)^Elapsed[ \t]+([0-9]+(?:\.[0-9]+)?)[ \t]+seconds\.[ \t\r]*$"
 )
+_DFV_ROWS_RE = re.compile(
+    r"(?m)^([0-9]+)[ \t]+row(?:\(s\)|s)?[ \t]+(?:fetched|in[ \t]+set)\."
+)
+
+
+def _parse_last_row_count(stdout: str) -> Optional[int]:
+    matches = _DFV_ROWS_RE.findall(stdout)
+    if not matches:
+        return None
+    return int(matches[-1])
 
 
 def _parse_last_elapsed_seconds(stdout: str) -> Optional[float]:
@@ -244,10 +255,20 @@ class DfvClient:
             lines.append(_format_setting_sql(key, params[key]))
 
         manifest = self._load_manifest(partition_key)
+        cloud_bucket = (os.getenv("SB_CLOUD_S3_BUCKET") or "").strip()
+        cloud_root = os.getenv("SB_CLOUD_S3_ROOT") or ""
+        cloud_prefix = (os.getenv("SB_CLOUD_S3_PREFIX") or "").strip().strip("/")
         for tbl_name, tbl_path in sorted(manifest.items()):
             if not _IDENT_RE.match(tbl_name):
                 raise ValueError(f"Invalid table name in manifest: {tbl_name!r}")
-            escaped = _escape_sql_path(tbl_path)
+            loc_path = tbl_path
+            if cloud_bucket and cloud_root:
+                from ..utils.cloud_s3 import resolve_local_path_to_s3_uri
+
+                loc_path = resolve_local_path_to_s3_uri(
+                    tbl_path, cloud_root, cloud_bucket, cloud_prefix
+                )
+            escaped = _escape_sql_path(loc_path)
             lines.append(
                 f"CREATE EXTERNAL TABLE IF NOT EXISTS {tbl_name} "
                 f"STORED AS PARQUET LOCATION '{escaped}';"
@@ -393,8 +414,36 @@ class DfvClient:
         _LAST_OUTPUT_BYTES[cache_key] = total_output_bytes if has_file_output else None
         _LAST_PEAK_RSS_BYTES[cache_key] = child_peak_rss
         _LAST_INIT_SECONDS[cache_key] = _parse_ddl_init_seconds(stdout_text or "")
+        _LAST_ROW_COUNT[cache_key] = _parse_last_row_count(stdout_text or "")
 
         return duration
+
+    def capture_explain(
+        self,
+        sql: str,
+        partition_key: str,
+        engine_params: Optional[Dict[str, Any]] = None,
+    ) -> Optional[str]:
+        """Capture verbatim dfv EXPLAIN ANALYZE plan outside timed benchmark reps."""
+        clean_sql = (sql or "").strip().rstrip(";").strip()
+        if not clean_sql:
+            return None
+        dfv_bin = find_dfv_binary(self.dfv_binary)
+        script_text, _fsync = self.build_script(
+            f"EXPLAIN ANALYZE {clean_sql};", partition_key, engine_params
+        )
+        tmp_path: Optional[str] = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", suffix=".sql", prefix="sbd_dfv_exp_", delete=False
+            ) as tmp:
+                tmp.write(script_text)
+                tmp_path = tmp.name
+            res = subprocess.run([dfv_bin, "-f", tmp_path], cwd=self.workdir, capture_output=True, text=True)
+            return res.stdout if res.returncode == 0 else None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
     def get_last_output_bytes(self, partition_key: str) -> Optional[int]:
         """Return total bytes written by the last successful COPY on this partition."""
@@ -402,7 +451,7 @@ class DfvClient:
         return _LAST_OUTPUT_BYTES.get(cache_key)
 
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
-        """Return auxiliary telemetry (output_bytes, peak_rss_bytes, init_seconds) from the last run."""
+        """Return auxiliary telemetry (output_bytes, peak_rss_bytes, init_seconds, row_count)."""
         cache_key = (os.path.realpath(self.data_folder), partition_key or "default")
         metrics: Dict[str, Any] = {}
         out_b = _LAST_OUTPUT_BYTES.get(cache_key)
@@ -414,4 +463,7 @@ class DfvClient:
         init_s = _LAST_INIT_SECONDS.get(cache_key)
         if init_s is not None:
             metrics["init_seconds"] = init_s
+        row_c = _LAST_ROW_COUNT.get(cache_key)
+        if row_c is not None:
+            metrics["row_count"] = row_c
         return metrics

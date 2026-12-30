@@ -267,10 +267,20 @@ class DataFusionClient:
             lines.append(_format_setting_sql(key, validated_params[key]))
 
         manifest = self._load_manifest(partition_key)
+        cloud_bucket = (os.getenv("SB_CLOUD_S3_BUCKET") or "").strip()
+        cloud_root = os.getenv("SB_CLOUD_S3_ROOT") or ""
+        cloud_prefix = (os.getenv("SB_CLOUD_S3_PREFIX") or "").strip().strip("/")
         for tbl_name, tbl_path in sorted(manifest.items()):
             if not _SAFE_IDENT_RE.match(tbl_name):
                 raise ValueError(f"Invalid table name in manifest: {tbl_name!r}")
-            escaped = _escape_sql_path(tbl_path)
+            loc_path = tbl_path
+            if cloud_bucket and cloud_root:
+                from ..utils.cloud_s3 import resolve_local_path_to_s3_uri
+
+                loc_path = resolve_local_path_to_s3_uri(
+                    tbl_path, cloud_root, cloud_bucket, cloud_prefix
+                )
+            escaped = _escape_sql_path(loc_path)
             lines.append(
                 f"CREATE EXTERNAL TABLE IF NOT EXISTS {tbl_name} "
                 f"STORED AS PARQUET LOCATION '{escaped}';"
@@ -331,6 +341,7 @@ class DataFusionClient:
             "peak_rss_bytes": int(payload["peak_rss_bytes"]),
             "init_seconds": float(payload["init_seconds"]),
             "row_count": int(payload["row_count"]),
+            "result_hash": payload.get("result_hash"),
             "datafusion_version": str(payload.get("version", self.datafusion_version)),
             "backend": "python",
         }
@@ -424,6 +435,48 @@ class DataFusionClient:
         if cli_bin is not None:
             return self._run_cli(cli_bin, sql, partition_key, validated_params, cache_key)
         return self._run_python_worker(sql, partition_key, validated_params, cache_key)
+
+    def capture_explain(
+        self,
+        sql: str,
+        partition_key: str,
+        engine_params: Optional[Dict[str, Any]] = None,
+    ) -> Optional[str]:
+        """Capture verbatim EXPLAIN ANALYZE output outside timed benchmark reps."""
+        clean_sql = (sql or "").strip().rstrip(";").strip()
+        if not clean_sql:
+            return None
+        validated_params = validate_datafusion_params(engine_params)
+        cli_bin = find_datafusion_binary(self.datafusion_binary)
+        if cli_bin is not None:
+            script_text = self.build_cli_script(
+                f"EXPLAIN ANALYZE {clean_sql};", partition_key, validated_params
+            )
+            tmp_path: Optional[str] = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", suffix=".sql", prefix="sbd_df_exp_", delete=False
+                ) as tmp:
+                    tmp.write(script_text)
+                    tmp_path = tmp.name
+                res = subprocess.run([cli_bin, "-f", tmp_path], cwd=self.workdir, capture_output=True, text=True)
+                return res.stdout if res.returncode == 0 else None
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+
+        manifest_path = self._manifest_path(partition_key)
+        cmd = [*self._base_worker_cmd(), "query", "--manifest-path", manifest_path, "--explain"]
+        if validated_params:
+            cmd.extend(["--engine-params", json.dumps(validated_params)])
+        res = subprocess.run(cmd, input=clean_sql, capture_output=True, text=True)
+        if res.returncode != 0:
+            return None
+        lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
+        if not lines:
+            return None
+        payload = json.loads(lines[-1])
+        return str(payload.get("explain_text") or "")
 
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
         """Return auxiliary telemetry (peak_rss_bytes, init_seconds, row_count, version) from last run."""

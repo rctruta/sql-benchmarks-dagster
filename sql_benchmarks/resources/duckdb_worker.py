@@ -5,7 +5,10 @@ Executed via:
     uv run --no-project --with duckdb==<VERSION> python -m sql_benchmarks.resources.duckdb_worker <command> [options]
 """
 import argparse
+from decimal import Decimal
+import hashlib
 import json
+import math
 import os
 import re
 import resource
@@ -16,6 +19,7 @@ from typing import Dict, Any
 _SAFE_IDENTIFIER = re.compile(r"^\w+$")
 _SAFE_SETTING_VALUE = re.compile(r"^[A-Za-z0-9._]+$")
 _LOOPBACK_URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d{1,5})$")
+_AWS_REGION_RE = re.compile(r"^[a-z]{2}-[a-z]+-\d+$")
 
 DUCKDB_SETTING_KEYS = frozenset({
     "threads",
@@ -130,6 +134,85 @@ def _setup_http_object_store_views(con, manifest_path: str) -> float:
     return time.perf_counter() - t_init0
 
 
+def _norm_cell(val: Any) -> str:
+    if val is None:
+        return "NULL"
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, Decimal):
+        val = float(val)
+    if isinstance(val, float):
+        if math.isnan(val):
+            return "NaN"
+        if math.isinf(val):
+            return "Inf" if val > 0 else "-Inf"
+        return f"{0.0 if val == 0.0 else val:.6g}"
+    if isinstance(val, (bytes, bytearray, memoryview)):
+        return bytes(val).hex()
+    return str(val)
+
+
+def _compute_rows_digest(rows: list[Any], max_rows: int = 10_000) -> tuple[int, str | None]:
+    n = len(rows)
+    if n > max_rows:
+        return n, None
+    encoded = sorted("\x1f".join(_norm_cell(c) for c in row) for row in rows)
+    return n, hashlib.sha256("\x1e".join(encoded).encode("utf-8")).hexdigest()[:16]
+
+
+def _setup_cloud_s3_views(con, manifest_path: str) -> float:
+    """Register real cloud S3 Parquet views via DuckDB httpfs + env/IMDS credentials."""
+    bucket = (os.getenv("SB_CLOUD_S3_BUCKET") or "").strip()
+    root = os.getenv("SB_CLOUD_S3_ROOT") or ""
+    if not bucket or not root:
+        raise ValueError("SB_CLOUD_S3_BUCKET and SB_CLOUD_S3_ROOT are required for real S3 reads")
+    region = (os.getenv("SB_CLOUD_S3_REGION") or os.getenv("AWS_REGION") or "us-east-1").strip()
+    if not _AWS_REGION_RE.fullmatch(region):
+        raise ValueError(f"Invalid AWS region: {region!r}")
+    prefix = (os.getenv("SB_CLOUD_S3_PREFIX") or "").strip().strip("/")
+    root_real = os.path.realpath(root)
+
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    if not isinstance(manifest, dict) or not manifest:
+        raise ValueError(f"Empty or corrupt DuckDB table manifest: {manifest_path}")
+
+    try:
+        con.execute("LOAD httpfs")
+    except Exception:
+        con.execute("INSTALL httpfs")
+        con.execute("LOAD httpfs")
+
+    ak = os.environ.get("AWS_ACCESS_KEY_ID", "").replace("'", "''")
+    sk = os.environ.get("AWS_SECRET_ACCESS_KEY", "").replace("'", "''")
+    tok = os.environ.get("AWS_SESSION_TOKEN", "").replace("'", "''")
+    if ak and sk:
+        tok_clause = f", SESSION_TOKEN '{tok}'" if tok else ""
+        con.execute(
+            f"CREATE SECRET (TYPE s3, KEY_ID '{ak}', SECRET '{sk}', REGION '{region}'{tok_clause})"
+        )
+    else:
+        con.execute(
+            f"CREATE SECRET (TYPE s3, PROVIDER credential_chain, REGION '{region}')"
+        )
+
+    t_init0 = time.perf_counter()
+    for tbl_name, tbl_path in sorted(manifest.items()):
+        _assert_safe_identifier(str(tbl_name), "table name")
+        real = os.path.realpath(str(tbl_path))
+        if real != root_real and not real.startswith(root_real + os.sep):
+            raise ValueError(
+                f"Parquet path {tbl_path!r} lies outside SB_CLOUD_S3_ROOT {root_real!r}"
+            )
+        rel = os.path.relpath(real, root_real).replace(os.sep, "/").lstrip("/")
+        key = f"{prefix}/{rel}" if prefix else rel
+        s3_uri = f"s3://{bucket}/{key}"
+        con.read_parquet(s3_uri).to_view(str(tbl_name), replace=True)
+    return time.perf_counter() - t_init0
+
+
 def cmd_query(args: argparse.Namespace) -> None:
     import duckdb
 
@@ -142,22 +225,44 @@ def cmd_query(args: argparse.Namespace) -> None:
     if args.engine_params:
         engine_params = json.loads(args.engine_params)
 
-    use_object_store = bool((os.getenv("SB_OBJECT_STORE_URL") or "").strip())
-    db_target = ":memory:" if use_object_store else args.db_path
+    use_sim_store = bool((os.getenv("SB_OBJECT_STORE_URL") or "").strip())
+    use_cloud_s3 = (not use_sim_store) and bool((os.getenv("SB_CLOUD_S3_BUCKET") or "").strip())
+    db_target = ":memory:" if (use_sim_store or use_cloud_s3) else args.db_path
     with duckdb.connect(db_target, read_only=False) as con:
         _apply_engine_params(con, engine_params)
         init_seconds = None
-        if use_object_store:
+        if use_sim_store:
             if not args.manifest_path:
                 raise ValueError("--manifest-path is required when SB_OBJECT_STORE_URL is set")
             init_seconds = _setup_http_object_store_views(con, args.manifest_path)
+        elif use_cloud_s3:
+            if not args.manifest_path:
+                raise ValueError("--manifest-path is required when SB_CLOUD_S3_BUCKET is set")
+            init_seconds = _setup_cloud_s3_views(con, args.manifest_path)
+
+        clean_sql = sql.rstrip().rstrip(";").strip()
+        if getattr(args, "explain", False):
+            plan_rows = con.sql(f"EXPLAIN ANALYZE {clean_sql}").fetchall()
+            plan_text = "\n".join(" | ".join(str(c) for c in r) for r in plan_rows)
+            print(
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "action": "explain",
+                        "explain_text": plan_text,
+                        "version": duckdb.__version__,
+                    }
+                )
+            )
+            return
 
         # High-resolution CPU/wall timing
         start_time = time.perf_counter()
-        con.sql(sql).fetchall()
+        rows = con.sql(sql).fetchall()
         end_time = time.perf_counter()
 
         duration = end_time - start_time
+        row_count, result_hash = _compute_rows_digest(rows)
         peak_rss_bytes = _peak_rss_bytes()
         peak_rss_legacy = peak_rss_bytes if sys.platform == "darwin" else peak_rss_bytes // 1024
 
@@ -166,6 +271,8 @@ def cmd_query(args: argparse.Namespace) -> None:
             "action": "query",
             "duration_seconds": duration,
             "version": duckdb.__version__,
+            "row_count": row_count,
+            "result_hash": result_hash,
             "peak_rss": peak_rss_legacy,
             "peak_rss_bytes": peak_rss_bytes,
         }
@@ -197,8 +304,9 @@ def main() -> None:
     query_parser.add_argument(
         "--manifest-path",
         default=None,
-        help="Optional table-to-parquet manifest JSON for simulated HTTP object-store reads",
+        help="Optional table-to-parquet manifest JSON for simulated/real object-store reads",
     )
+    query_parser.add_argument("--explain", action="store_true")
 
     args = parser.parse_args()
 
