@@ -88,6 +88,10 @@ class ExecutionConfig(BaseModel):
     # Optional
     test_suite: Optional[str] = None
     replication: int = 1
+    cache_mode: Optional[str] = None            # "cold_process" (default) | "cold_os" | "warm"
+    warmup_replications: Optional[int] = None   # Used when cache_mode == "warm" (default 1)
+    parity: Optional[str] = None                # "row_and_value" (default) | "row_count" | "off"
+    capture_explain: Optional[bool] = None      # Persist EXPLAIN ANALYZE plans into capsule/explain/
 
     # Per-engine tuning, namespaced by engine name. Each engine receives ONLY
     # its own namespace at run time and owns the vocabulary inside it.

@@ -17,7 +17,11 @@ Timing contract (exact parity with lance_worker.py and duckdb_worker.py):
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
+import hashlib
+import inspect
 import json
+import math
 import os
 import re
 import resource
@@ -173,12 +177,76 @@ def _resolve_proxy_context() -> tuple[str, str, str] | None:
     return raw_url, os.path.realpath(root), bucket
 
 
-def _local_path_to_s3_uri(local_path: str, root_real: str, bucket: str) -> str:
+def _norm_cell(val: Any) -> str:
+    if val is None:
+        return "NULL"
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, Decimal):
+        val = float(val)
+    if isinstance(val, float):
+        if math.isnan(val):
+            return "NaN"
+        if math.isinf(val):
+            return "Inf" if val > 0 else "-Inf"
+        return f"{0.0 if val == 0.0 else val:.6g}"
+    if isinstance(val, (bytes, bytearray, memoryview)):
+        return bytes(val).hex()
+    return str(val)
+
+
+def _compute_batches_digest(batches: list[Any], max_rows: int = 10_000) -> tuple[int, str | None]:
+    row_count = sum(int(batch.num_rows) for batch in batches)
+    if row_count > max_rows:
+        return row_count, None
+    encoded: list[str] = []
+    for batch in batches:
+        py_cols = [col.to_pylist() for col in batch.columns]
+        for idx in range(int(batch.num_rows)):
+            encoded.append("\x1f".join(_norm_cell(col[idx]) for col in py_cols))
+    encoded.sort()
+    return row_count, hashlib.sha256("\x1e".join(encoded).encode("utf-8")).hexdigest()[:16]
+
+
+def _resolve_cloud_s3_context() -> tuple[str, str, str, str] | None:
+    """Return `(bucket, region, prefix, root_real)` when real cloud S3 is active."""
+    bucket = (os.getenv("SB_CLOUD_S3_BUCKET") or "").strip()
+    if not bucket:
+        return None
+    root = os.getenv("SB_CLOUD_S3_ROOT") or ""
+    if not root:
+        raise ValueError("SB_CLOUD_S3_ROOT is required when SB_CLOUD_S3_BUCKET is set")
+    region = (os.getenv("SB_CLOUD_S3_REGION") or os.getenv("AWS_REGION") or "us-east-1").strip()
+    prefix = (os.getenv("SB_CLOUD_S3_PREFIX") or "").strip().strip("/")
+    return bucket, region, prefix, os.path.realpath(root)
+
+
+def _local_path_to_s3_uri(local_path: str, root_real: str, bucket: str, prefix: str = "") -> str:
     real = os.path.realpath(local_path)
-    if os.path.commonpath([root_real, real]) != root_real:
-        raise ValueError(f"Parquet path {local_path!r} lies outside SB_OBJECT_STORE_ROOT {root_real!r}")
-    rel = os.path.relpath(real, root_real).replace(os.sep, "/")
-    return f"s3://{bucket}/{rel}"
+    if real != root_real and not real.startswith(root_real + os.sep):
+        raise ValueError(f"Parquet path {local_path!r} lies outside object-store root {root_real!r}")
+    rel = os.path.relpath(real, root_real).replace(os.sep, "/").lstrip("/")
+    key = f"{prefix}/{rel}" if prefix else rel
+    return f"s3://{bucket}/{key}"
+
+
+def _build_real_s3_store(bucket: str, region: str) -> Any:
+    from datafusion.object_store import AmazonS3
+
+    sig_params = set(inspect.signature(AmazonS3).parameters.keys())
+    tok_kw = next((tk for tk in ("session_token", "token", "aws_token") if tk in sig_params), None)
+    kwargs: Dict[str, Any] = {"bucket_name": bucket, "region": region}
+    sess_tok = os.environ.get("AWS_SESSION_TOKEN")
+    if not sess_tok or tok_kw:
+        if "access_key_id" in sig_params and os.environ.get("AWS_ACCESS_KEY_ID"):
+            kwargs["access_key_id"] = os.environ["AWS_ACCESS_KEY_ID"]
+        if "secret_access_key" in sig_params and os.environ.get("AWS_SECRET_ACCESS_KEY"):
+            kwargs["secret_access_key"] = os.environ["AWS_SECRET_ACCESS_KEY"]
+        if tok_kw and sess_tok:
+            kwargs[tok_kw] = sess_tok
+    return AmazonS3(**kwargs)
 
 
 def cmd_query(args: argparse.Namespace) -> None:
@@ -207,6 +275,7 @@ def cmd_query(args: argparse.Namespace) -> None:
     ctx = datafusion.SessionContext(cfg, runtime)
 
     proxy_ctx = _resolve_proxy_context()
+    cloud_s3_ctx = _resolve_cloud_s3_context() if proxy_ctx is None else None
     s3_store = None
     if proxy_ctx is not None:
         from datafusion.object_store import AmazonS3
@@ -223,6 +292,9 @@ def cmd_query(args: argparse.Namespace) -> None:
             endpoint=base_url,
             allow_http=True,
         )
+    elif cloud_s3_ctx is not None:
+        bucket, region, _prefix, _root_real = cloud_s3_ctx
+        s3_store = _build_real_s3_store(bucket, region)
 
     t_init0 = time.perf_counter()
     for tbl_name, tbl_path in sorted(manifest.items()):
@@ -230,6 +302,10 @@ def cmd_query(args: argparse.Namespace) -> None:
         if proxy_ctx is not None:
             _base_url, root_real, bucket = proxy_ctx
             s3_uri = _local_path_to_s3_uri(tbl_path, root_real, bucket)
+            ctx.register_parquet(tbl_name, s3_uri, object_store=s3_store)
+        elif cloud_s3_ctx is not None:
+            bucket, _region, prefix, root_real = cloud_s3_ctx
+            s3_uri = _local_path_to_s3_uri(tbl_path, root_real, bucket, prefix)
             ctx.register_parquet(tbl_name, s3_uri, object_store=s3_store)
         else:
             ctx.register_parquet(tbl_name, tbl_path)
@@ -240,11 +316,30 @@ def cmd_query(args: argparse.Namespace) -> None:
     if not clean_sql:
         raise ValueError("DataFusion worker received empty SQL after stripping semicolons.")
 
+    if getattr(args, "explain", False):
+        explain_batches = ctx.sql(f"EXPLAIN ANALYZE {clean_sql}").collect()
+        lines: list[str] = []
+        for batch in explain_batches:
+            py_cols = [col.to_pylist() for col in batch.columns]
+            for idx in range(int(batch.num_rows)):
+                lines.append(" | ".join(str(col[idx]) for col in py_cols))
+        print(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "action": "explain",
+                    "explain_text": "\n".join(lines),
+                    "version": getattr(datafusion, "__version__", "unknown"),
+                }
+            )
+        )
+        return
+
     t0 = time.perf_counter()
     batches = ctx.sql(clean_sql).collect()
     t1 = time.perf_counter()
 
-    row_count = sum(int(batch.num_rows) for batch in batches)
+    row_count, result_hash = _compute_batches_digest(batches)
     num_columns = int(batches[0].num_columns) if batches else 0
 
     output = {
@@ -253,6 +348,7 @@ def cmd_query(args: argparse.Namespace) -> None:
         "duration_seconds": t1 - t0,
         "init_seconds": init_seconds,
         "row_count": row_count,
+        "result_hash": result_hash,
         "num_columns": num_columns,
         "peak_rss_bytes": _peak_rss_bytes(),
         "version": getattr(datafusion, "__version__", "unknown"),
@@ -268,6 +364,7 @@ def main() -> None:
     p_q.add_argument("--manifest-path", required=True)
     p_q.add_argument("--sql", default=None)
     p_q.add_argument("--engine-params", default=None)
+    p_q.add_argument("--explain", action="store_true")
 
     args = parser.parse_args()
     try:

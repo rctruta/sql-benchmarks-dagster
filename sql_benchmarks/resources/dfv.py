@@ -64,6 +64,16 @@ class DfvEngine(ConfigurableResource):
             cold=False,  # OS page-cache eviction not implemented on macOS
         )
 
+    def capture_explain(
+        self,
+        sql: str,
+        partition_key: str,
+        engine_params: Optional[Dict[str, Any]] = None,
+    ) -> Optional[str]:
+        return self._get_client().capture_explain(
+            sql=sql, partition_key=partition_key, engine_params=engine_params
+        )
+
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
         """Expose auxiliary metrics (output_bytes, peak_rss_bytes) from the last run."""
         return self._get_client().get_last_run_metrics(partition_key)

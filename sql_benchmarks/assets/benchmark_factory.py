@@ -25,6 +25,13 @@ from ..utils.interleaving import (
     compute_paired_stats,
     validate_interleave_config,
 )
+from ..utils.cloud_bench import drop_linux_page_caches
+from ..utils.cloud_s3 import (
+    CloudS3Config,
+    RealS3ObjectStoreContext,
+    resolve_storage_mode,
+)
+from ..utils.parity import check_cross_engine_parity
 from ..utils.simulated_object_store import SimulatedObjectStoreProxy
 
 CTX = load_context()
@@ -182,6 +189,60 @@ def _aggregate_rep_metrics(rep_metrics_list):
     return extra_metrics
 
 
+def _get_execution_runtime_options():
+    exec_cfg = FULL_CONFIG.get("execution") or {}
+    cache_mode = str(exec_cfg.get("cache_mode") or "cold_process").strip().lower()
+    warmup_reps = int(exec_cfg.get("warmup_replications", 1 if cache_mode == "warm" else 0))
+    parity_mode = str(exec_cfg.get("parity") or "row_and_value").strip().lower()
+    capture_explain = bool(exec_cfg.get("capture_explain", False))
+    return cache_mode, warmup_reps, parity_mode, capture_explain
+
+
+def _enforce_cache_mode(cache_mode: str) -> None:
+    """Enforce OS page-cache eviction when `cache_mode == 'cold_os'`; fail closed otherwise."""
+    if cache_mode != "cold_os":
+        return
+    status = drop_linux_page_caches()
+    if not status.get("dropped"):
+        raise RuntimeError(
+            f"cache_mode='cold_os' failed closed (platform={status.get('platform')}): "
+            f"{status.get('reason')}"
+        )
+
+
+def _make_object_store_cm(object_store_cfg):
+    mode = resolve_storage_mode(object_store_cfg)
+    if mode == "local":
+        return nullcontext(None)
+    if mode == "s3":
+        cfg = CloudS3Config.from_dict(object_store_cfg, allow_env_placeholder=True)
+        return RealS3ObjectStoreContext(DATA_DIR, cfg)
+    sim_cfg = {k: v for k, v in object_store_cfg.items() if k != "mode"}
+    return SimulatedObjectStoreProxy(DATA_DIR, sim_cfg)
+
+
+def _capture_explain_plan(
+    db,
+    experiment_id: str,
+    engine: str,
+    query_name: str,
+    pk: str,
+    sql: str,
+    engine_params: dict,
+):
+    if not hasattr(db, "capture_explain"):
+        return None
+    plan_text = db.capture_explain(sql=sql, partition_key=pk, engine_params=engine_params)
+    if not plan_text:
+        return None
+    rel_path = os.path.join("explain", f"{engine}__{query_name}__{pk}.txt")
+    out_path = os.path.join(RESULTS_DIR, experiment_id, rel_path)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as fh:
+        fh.write(plan_text)
+    return rel_path.replace(os.sep, "/")
+
+
 def _write_dnf_fragment(experiment_id, run_id, engine, asset_scoped_name, pk, params, extra_metrics=None):
     fragment_path = os.path.join(
         RESULTS_DIR,
@@ -291,25 +352,30 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
         )
         sql = tmpl_env.get_template("query.sql").render(render_ctx)
 
-        # 3. Execution (Replicated, with optional loopback simulated object store)
+        # 3. Execution (Replicated, with optional local / simulated / real cloud S3 object store)
         # None return means the engine signalled a non-fatal failure (e.g. TypeDB
         # stack overflow on recursive queries).  We stop after the first None and
         # record the run as DNF rather than crashing the entire Dagster step.
+        cache_mode, warmup_reps, _parity_mode, capture_explain = _get_execution_runtime_options()
         object_store_cfg = params.get("engine_params", {}).get("object_store")
-        proxy_cm = (
-            SimulatedObjectStoreProxy(DATA_DIR, object_store_cfg)
-            if isinstance(object_store_cfg, dict) and object_store_cfg
-            else nullcontext(None)
-        )
+        proxy_cm = _make_object_store_cm(object_store_cfg)
 
         durations = []
         rep_metrics_list = []
         dnf = False
+        explain_rel = None
+        experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
         has_metrics_hook = hasattr(db, "get_last_run_metrics")
         with proxy_cm as proxy:
+            if hasattr(proxy, "sync_partition_files"):
+                proxy.sync_partition_files(pk)
             env_cm = proxy.activate_env() if proxy is not None else nullcontext(None)
             with env_cm:
+                if cache_mode == "warm" and warmup_reps > 0:
+                    for _ in range(warmup_reps):
+                        db.run_query(sql=sql, partition_key=pk, engine_params=engine_params)
                 for _ in range(REPLICATION_FACTOR):
+                    _enforce_cache_mode(cache_mode)
                     if proxy is not None:
                         proxy.reset_metrics()
                     duration = db.run_query(sql=sql, partition_key=pk, engine_params=engine_params)
@@ -322,6 +388,10 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
                         rep_m.update(proxy.snapshot_metrics())
                     if rep_m:
                         rep_metrics_list.append(rep_m)
+                if not dnf and capture_explain:
+                    explain_rel = _capture_explain_plan(
+                        db, experiment_id, engine, name, pk, sql, engine_params
+                    )
 
         if dnf:
             context.log.warning(
@@ -329,7 +399,6 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
                 f"recording as DNF (did-not-finish). "
                 f"Likely cause: server crash / stack overflow / OOM during query evaluation."
             )
-            experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
             _write_dnf_fragment(
                 experiment_id=experiment_id,
                 run_id=context.run.run_id,
@@ -345,8 +414,10 @@ def make_benchmark_asset(name, engine, used_tables, raw_template, static_meta, e
             })
 
         # 4. Write Fragment (The Isolated Call)
-        experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
-        extra_metrics = _aggregate_rep_metrics(rep_metrics_list)
+        extra_metrics = _aggregate_rep_metrics(rep_metrics_list) or {}
+        extra_metrics["cache_mode"] = cache_mode
+        if explain_rel:
+            extra_metrics["explain_file"] = explain_rel
 
         write_benchmark_fragment(
             experiment_id=experiment_id,
@@ -411,13 +482,10 @@ def make_interleaved_benchmark_asset(query_name, engine_specs, strategy="abba", 
         pk = context.partition_key
         params = SCENARIO_CONFIG.get(pk, {})
         dims = {k: v for k, v in params.items() if k != "engine_params"}
+        cache_mode, warmup_reps, parity_mode, capture_explain = _get_execution_runtime_options()
         all_engine_params = params.get("engine_params", {})
         object_store_cfg = all_engine_params.get("object_store")
-        proxy_cm = (
-            SimulatedObjectStoreProxy(DATA_DIR, object_store_cfg)
-            if isinstance(object_store_cfg, dict) and object_store_cfg
-            else nullcontext(None)
-        )
+        proxy_cm = _make_object_store_cm(object_store_cfg)
 
         rendered_sql = {
             spec["engine"]: _render_query_sql(spec["raw_template"], spec["used_tables"], pk, dims)
@@ -435,14 +503,28 @@ def make_interleaved_benchmark_asset(query_name, engine_specs, strategy="abba", 
         round_positions_by_eng = {eng: [] for eng in engine_names}
         rep_metrics_by_eng = {eng: [] for eng in engine_names}
         dnf_engines = set()
+        explain_by_eng = {}
+        experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
 
         with proxy_cm as proxy:
+            if hasattr(proxy, "sync_partition_files"):
+                proxy.sync_partition_files(pk)
             env_cm = proxy.activate_env() if proxy is not None else nullcontext(None)
             with env_cm:
+                if cache_mode == "warm" and warmup_reps > 0:
+                    for _ in range(warmup_reps):
+                        for eng in engine_names:
+                            db = getattr(context.resources, eng)
+                            db.run_query(
+                                sql=rendered_sql[eng],
+                                partition_key=pk,
+                                engine_params=all_engine_params.get(eng, {}),
+                            )
                 for round_order in schedule:
                     for pos_idx, eng in enumerate(round_order):
                         if eng in dnf_engines:
                             continue
+                        _enforce_cache_mode(cache_mode)
                         db = getattr(context.resources, eng)
                         if proxy is not None:
                             proxy.reset_metrics()
@@ -465,8 +547,35 @@ def make_interleaved_benchmark_asset(query_name, engine_specs, strategy="abba", 
                             rep_m.update(proxy.snapshot_metrics())
                         if rep_m:
                             rep_metrics_by_eng[eng].append(rep_m)
+                if capture_explain:
+                    for eng in engine_names:
+                        if eng in dnf_engines or not durations_by_eng[eng]:
+                            continue
+                        db = getattr(context.resources, eng)
+                        rel_p = _capture_explain_plan(
+                            db,
+                            experiment_id,
+                            eng,
+                            query_name,
+                            pk,
+                            rendered_sql[eng],
+                            all_engine_params.get(eng, {}),
+                        )
+                        if rel_p:
+                            explain_by_eng[eng] = rel_p
 
-        experiment_id = EXPERIMENT_META.get("experiment_id", "unknown")
+        agg_by_eng = {
+            eng: (_aggregate_rep_metrics(rep_metrics_by_eng[eng]) or {})
+            for eng in engine_names
+            if eng not in dnf_engines and durations_by_eng[eng]
+        }
+        parity_summary = check_cross_engine_parity(
+            agg_by_eng,
+            mode=parity_mode,
+            query_name=query_name,
+            partition_key=pk,
+        )
+
         completed_durations = {
             eng: durs for eng, durs in durations_by_eng.items() if eng not in dnf_engines and durs
         }
@@ -488,6 +597,7 @@ def make_interleaved_benchmark_asset(query_name, engine_specs, strategy="abba", 
                         "interleaved": True,
                         "interleave_strategy": strategy,
                         "execution_schedule": schedule,
+                        "cache_mode": cache_mode,
                     },
                 )
                 yield Output(
@@ -502,11 +612,15 @@ def make_interleaved_benchmark_asset(query_name, engine_specs, strategy="abba", 
                 )
                 continue
 
-            extra_metrics = _aggregate_rep_metrics(rep_metrics_by_eng[eng]) or {}
+            extra_metrics = dict(agg_by_eng.get(eng) or {})
             extra_metrics["interleaved"] = True
             extra_metrics["interleave_strategy"] = strategy
             extra_metrics["round_positions"] = round_positions_by_eng[eng]
             extra_metrics["execution_schedule"] = schedule
+            extra_metrics["cache_mode"] = cache_mode
+            extra_metrics["parity"] = parity_summary
+            if explain_by_eng.get(eng):
+                extra_metrics["explain_file"] = explain_by_eng[eng]
             if paired_all.get(eng):
                 extra_metrics["paired_vs"] = paired_all[eng]
 

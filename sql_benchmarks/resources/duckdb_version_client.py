@@ -181,7 +181,7 @@ class DuckDBVersionClient:
             db_path,
         ]
         manifest_path = self._get_manifest_path(partition_key)
-        if os.getenv("SB_OBJECT_STORE_URL"):
+        if os.getenv("SB_OBJECT_STORE_URL") or os.getenv("SB_CLOUD_S3_BUCKET"):
             cmd.extend(["--manifest-path", manifest_path])
         if engine_params:
             cmd.extend(["--engine-params", json.dumps(engine_params)])
@@ -221,10 +221,50 @@ class DuckDBVersionClient:
             metrics["peak_rss_bytes"] = _normalize_ru_maxrss_to_bytes(int(payload["peak_rss"]))
         if payload.get("init_seconds") is not None:
             metrics["init_seconds"] = float(payload["init_seconds"])
+        if payload.get("row_count") is not None:
+            metrics["row_count"] = int(payload["row_count"])
+        if payload.get("result_hash") is not None:
+            metrics["result_hash"] = str(payload["result_hash"])
         if payload.get("version"):
             metrics["duckdb_version"] = str(payload["version"])
         _LAST_RUN_METRICS[cache_key] = metrics
         return duration
+
+    def capture_explain(
+        self,
+        sql: str,
+        partition_key: str,
+        engine_params: Dict[str, Any] = None,
+    ) -> Optional[str]:
+        """Capture verbatim DuckDB EXPLAIN ANALYZE plan outside timed reps."""
+        db_path = self._get_db_path(partition_key)
+        cmd = [
+            _find_uv_bin(),
+            "run",
+            "--quiet",
+            "--no-project",
+            f"--with=duckdb=={self.version}",
+            "python",
+            "-m",
+            "sql_benchmarks.resources.duckdb_worker",
+            "query",
+            "--db-path",
+            db_path,
+            "--explain",
+        ]
+        manifest_path = self._get_manifest_path(partition_key)
+        if os.getenv("SB_OBJECT_STORE_URL") or os.getenv("SB_CLOUD_S3_BUCKET"):
+            cmd.extend(["--manifest-path", manifest_path])
+        if engine_params:
+            cmd.extend(["--engine-params", json.dumps(engine_params)])
+        result = subprocess.run(cmd, input=sql, capture_output=True, text=True)
+        if result.returncode != 0:
+            return None
+        lines = [line.strip() for line in result.stdout.strip().splitlines() if line.strip()]
+        if not lines:
+            return None
+        payload = json.loads(lines[-1])
+        return str(payload.get("explain_text") or "")
 
     def get_last_run_metrics(self, partition_key: str) -> Dict[str, Any]:
         """Return auxiliary telemetry (peak_rss_bytes, duckdb_version) from the last run."""
