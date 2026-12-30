@@ -29,9 +29,6 @@ classifiers = [
 ]
 dependencies = [
     "dagster",
-    "dagster-cloud",
-    "dagster-postgres",
-    "dagster-duckdb",
     "docker",
     "pandas",
     "matplotlib",
@@ -73,7 +70,6 @@ dependencies = [
     "adbc-driver-manager==1.11.0",
     "adbc-driver-postgresql==1.11.0",
     "connectorx==0.4.5",
-    "modal>=1.5.3",
 ]
 
 [project.optional-dependencies]

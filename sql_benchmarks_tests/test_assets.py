@@ -202,7 +202,7 @@ def test_writer_creates_valid_json(tmpdir):
             data = json.load(f)
             
         assert data["meta"]["experiment_id"] == exp_id
-        assert data["metrics"]["duration_seconds"] == 1.2 # Mean of 1.1, 1.2, 1.3
+        assert data["metrics"]["duration_seconds"] == 1.2  # Median of 1.1, 1.2, 1.3
         assert data["parameters"]["rows"] == 100
 
 def test_benchmark_asset_integration_writes_file(loaded_benchmark_assets, tmpdir):

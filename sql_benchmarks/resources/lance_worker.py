@@ -36,8 +36,22 @@ def _ensure_no_local_shadow() -> None:
     sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.getcwd()) != here]
 
 
-def _peak_rss_bytes() -> int:
-    """Return process peak RSS normalized to bytes (macOS reports bytes, Linux reports KiB)."""
+def _peak_rss_bytes(proc_status_path: str = "/proc/self/status") -> int:
+    """Return exact child peak RSS in bytes.
+
+    Prefers Linux ``/proc/self/status`` ``VmHWM`` (immune to POSIX ``fork()``
+    ``ru_maxrss`` inheritance from memory-heavy parent processes), falling back
+    to ``resource.getrusage(RUSAGE_SELF).ru_maxrss`` on macOS / non-Linux.
+    """
+    try:
+        with open(proc_status_path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmHWM:"):
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        return int(parts[1]) * 1024
+    except OSError:
+        pass
     raw = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     return raw if sys.platform == "darwin" else raw * 1024
 

@@ -215,7 +215,9 @@ class DuckDBVersionClient:
         bulk_meta = _BULK_LOAD_METRICS.get(cache_key) or {}
         if bulk_meta.get("write_seconds") is not None:
             metrics["write_seconds"] = float(bulk_meta["write_seconds"])
-        if payload.get("peak_rss") is not None:
+        if payload.get("peak_rss_bytes") is not None:
+            metrics["peak_rss_bytes"] = int(payload["peak_rss_bytes"])
+        elif payload.get("peak_rss") is not None:
             metrics["peak_rss_bytes"] = _normalize_ru_maxrss_to_bytes(int(payload["peak_rss"]))
         if payload.get("init_seconds") is not None:
             metrics["init_seconds"] = float(payload["init_seconds"])
