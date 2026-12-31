@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:18:41.428293",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "93bf5785-3096-42aa-b07e-9f2b53b57739",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q1",
+    "partition": "nvme_cold_rg1m_16m"
+  },
+  "metrics": {
+    "duration_seconds": 13.321647253000265,
+    "duration_mean": 13.253623825999966,
+    "duration_p95": 13.358823139899688,
+    "duration_iqr": 0.14334168149980542,
+    "durations_raw": [
+      13.321647253000265,
+      13.362953793999623,
+      13.076270431000012
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.032553783001276315,
+    "peak_rss_bytes": 1766989824,
+    "init_seconds": 0.01265508299911744,
+    "row_count": 16,
+    "result_hash": "612a833dbd27033c",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      1969143808,
+      1764077568,
+      1766989824
+    ],
+    "init_seconds_raw": [
+      0.01265508299911744,
+      0.012377651000861079,
+      0.014679149000585312
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 16,
+      "result_hash": "612a833dbd27033c"
+    },
+    "explain_file": "explain/duckdb_2_0__q1__nvme_cold_rg1m_16m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 6.058048,
+        "ratios_raw": [
+          6.058048,
+          6.267802,
+          4.97575
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "16m"
+  }
+}

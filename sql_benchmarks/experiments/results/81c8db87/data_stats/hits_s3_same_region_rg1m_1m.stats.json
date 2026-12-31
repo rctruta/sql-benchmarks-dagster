@@ -1,0 +1,638 @@
+{
+  "rows": 1000000,
+  "num_columns": 105,
+  "file_size_bytes": 84310896,
+  "parquet_footer_bytes": 23860,
+  "columns": {
+    "WatchID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1000000,
+      "dtype": "Int64"
+    },
+    "JavaEnable": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "Title": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 73970,
+      "dtype": "String"
+    },
+    "GoodEvent": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "EventTime": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 86379,
+      "dtype": "Int64"
+    },
+    "EventDate": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "UInt16"
+    },
+    "CounterID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 7,
+      "dtype": "Int32"
+    },
+    "ClientIP": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 68330,
+      "dtype": "Int32"
+    },
+    "RegionID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1242,
+      "dtype": "Int32"
+    },
+    "UserID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 79842,
+      "dtype": "Int64"
+    },
+    "CounterClass": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "OS": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 53,
+      "dtype": "Int16"
+    },
+    "UserAgent": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 31,
+      "dtype": "Int16"
+    },
+    "URL": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 275494,
+      "dtype": "String"
+    },
+    "Referer": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 227319,
+      "dtype": "String"
+    },
+    "IsRefresh": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "RefererCategoryID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 406,
+      "dtype": "Int16"
+    },
+    "RefererRegionID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 214,
+      "dtype": "Int32"
+    },
+    "URLCategoryID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 379,
+      "dtype": "Int16"
+    },
+    "URLRegionID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 151,
+      "dtype": "Int32"
+    },
+    "ResolutionWidth": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 557,
+      "dtype": "Int16"
+    },
+    "ResolutionHeight": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 842,
+      "dtype": "Int16"
+    },
+    "ResolutionDepth": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 5,
+      "dtype": "Int16"
+    },
+    "FlashMajor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 8,
+      "dtype": "Int16"
+    },
+    "FlashMinor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 9,
+      "dtype": "Int16"
+    },
+    "FlashMinor2": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 42,
+      "dtype": "String"
+    },
+    "NetMajor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 4,
+      "dtype": "Int16"
+    },
+    "NetMinor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 3,
+      "dtype": "Int16"
+    },
+    "UserAgentMajor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 35,
+      "dtype": "Int16"
+    },
+    "UserAgentMinor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 39,
+      "dtype": "String"
+    },
+    "CookieEnable": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "JavascriptEnable": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "IsMobile": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "MobilePhone": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 20,
+      "dtype": "Int16"
+    },
+    "MobilePhoneModel": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 31,
+      "dtype": "String"
+    },
+    "Params": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "String"
+    },
+    "IPNetworkID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 13194,
+      "dtype": "Int32"
+    },
+    "TraficSourceID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 9,
+      "dtype": "Int16"
+    },
+    "SearchEngineID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 39,
+      "dtype": "Int16"
+    },
+    "SearchPhrase": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 18316,
+      "dtype": "String"
+    },
+    "AdvEngineID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 6,
+      "dtype": "Int16"
+    },
+    "IsArtifical": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "WindowClientWidth": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1811,
+      "dtype": "Int16"
+    },
+    "WindowClientHeight": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1511,
+      "dtype": "Int16"
+    },
+    "ClientTimeZone": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 52,
+      "dtype": "Int16"
+    },
+    "ClientEventTime": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 91735,
+      "dtype": "Int64"
+    },
+    "SilverlightVersion1": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 7,
+      "dtype": "Int16"
+    },
+    "SilverlightVersion2": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "SilverlightVersion3": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 36,
+      "dtype": "Int32"
+    },
+    "SilverlightVersion4": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 4,
+      "dtype": "Int16"
+    },
+    "PageCharset": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 4,
+      "dtype": "String"
+    },
+    "CodeVersion": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 4,
+      "dtype": "Int32"
+    },
+    "IsLink": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "IsDownload": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "IsNotBounce": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "FUniqID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 74430,
+      "dtype": "Int64"
+    },
+    "OriginalURL": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 90281,
+      "dtype": "String"
+    },
+    "HID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 684201,
+      "dtype": "Int32"
+    },
+    "IsOldCounter": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "IsEvent": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "IsParameter": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "DontCountHits": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "WithHash": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "HitColor": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 3,
+      "dtype": "String"
+    },
+    "LocalEventTime": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 86388,
+      "dtype": "Int64"
+    },
+    "Age": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 6,
+      "dtype": "Int16"
+    },
+    "Sex": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 3,
+      "dtype": "Int16"
+    },
+    "Income": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 4,
+      "dtype": "Int16"
+    },
+    "Interests": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2547,
+      "dtype": "Int16"
+    },
+    "Robotness": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 256,
+      "dtype": "Int16"
+    },
+    "RemoteIP": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 59617,
+      "dtype": "Int32"
+    },
+    "WindowName": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 16404,
+      "dtype": "Int32"
+    },
+    "OpenerName": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int32"
+    },
+    "HistoryLength": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 100,
+      "dtype": "Int16"
+    },
+    "BrowserLanguage": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 37,
+      "dtype": "String"
+    },
+    "BrowserCountry": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 25,
+      "dtype": "String"
+    },
+    "SocialNetwork": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "String"
+    },
+    "SocialAction": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "String"
+    },
+    "HTTPError": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "SendTiming": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2157,
+      "dtype": "Int32"
+    },
+    "DNSTiming": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1585,
+      "dtype": "Int32"
+    },
+    "ConnectTiming": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 3230,
+      "dtype": "Int32"
+    },
+    "ResponseStartTiming": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 15366,
+      "dtype": "Int32"
+    },
+    "ResponseEndTiming": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 7800,
+      "dtype": "Int32"
+    },
+    "FetchTiming": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 6994,
+      "dtype": "Int32"
+    },
+    "SocialSourceNetworkID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 10,
+      "dtype": "Int16"
+    },
+    "SocialSourcePage": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 31,
+      "dtype": "String"
+    },
+    "ParamPrice": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int64"
+    },
+    "ParamOrderID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "String"
+    },
+    "ParamCurrency": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "String"
+    },
+    "ParamCurrencyID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 1,
+      "dtype": "Int16"
+    },
+    "OpenstatServiceName": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 6,
+      "dtype": "String"
+    },
+    "OpenstatCampaignID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 21,
+      "dtype": "String"
+    },
+    "OpenstatAdID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 84,
+      "dtype": "String"
+    },
+    "OpenstatSourceID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 16,
+      "dtype": "String"
+    },
+    "UTMSource": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 33,
+      "dtype": "String"
+    },
+    "UTMMedium": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 17,
+      "dtype": "String"
+    },
+    "UTMCampaign": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 224,
+      "dtype": "String"
+    },
+    "UTMContent": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 155,
+      "dtype": "String"
+    },
+    "UTMTerm": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 157,
+      "dtype": "String"
+    },
+    "FromTag": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 27,
+      "dtype": "String"
+    },
+    "HasGCLID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int16"
+    },
+    "RefererHash": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 237580,
+      "dtype": "Int64"
+    },
+    "URLHash": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 305208,
+      "dtype": "Int64"
+    },
+    "CLID": {
+      "null_count": 0,
+      "null_percent": 0.0,
+      "cardinality": 2,
+      "dtype": "Int32"
+    }
+  }
+}

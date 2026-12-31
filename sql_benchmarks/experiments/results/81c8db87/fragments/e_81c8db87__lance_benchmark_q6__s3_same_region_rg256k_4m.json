@@ -1,0 +1,105 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T03:17:59.568343",
+    "experiment_id": "81c8db87",
+    "dagster_run_id": "7f1f8393-f7f0-431a-9db7-2c7a189eedb4",
+    "engine": "lance",
+    "asset": "e_81c8db87__lance_benchmark_q6",
+    "partition": "s3_same_region_rg256k_4m"
+  },
+  "metrics": {
+    "duration_seconds": 0.4773909920004371,
+    "duration_mean": 0.47852413800137583,
+    "duration_p95": 0.48229499750123067,
+    "duration_iqr": 0.003749175999473664,
+    "durations_raw": [
+      0.4773909920004371,
+      0.48283988700131886,
+      0.47534153500237153
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 435310592,
+    "init_seconds": 0.2206608629967377,
+    "row_count": 1,
+    "result_hash": "76493f7f4253a376",
+    "pylance_version": "15.0.0",
+    "storage_mode": "s3",
+    "s3_bucket": "sbd-study-a-202612302103-51328911",
+    "s3_region": "us-east-1",
+    "s3_head_rtt_ms": 7.22,
+    "peak_rss_raw": [
+      446566400,
+      435310592,
+      433573888
+    ],
+    "init_seconds_raw": [
+      0.2206608629967377,
+      0.2250090959969384,
+      0.22048130199982552
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      2,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      [
+        "lance",
+        "duckdb_2_0",
+        "datafusion"
+      ],
+      [
+        "duckdb_2_0",
+        "lance",
+        "datafusion"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_and_value",
+      "engines_checked": [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      "row_count": 1,
+      "result_hash": "76493f7f4253a376"
+    },
+    "explain_file": "explain/lance__q6__s3_same_region_rg256k_4m.txt",
+    "paired_vs": {
+      "datafusion": {
+        "n_pairs": 3,
+        "median_ratio": 2.518677,
+        "ratios_raw": [
+          2.502644,
+          2.638826,
+          2.518677
+        ],
+        "ci95_rel_half_width": null
+      },
+      "duckdb_2_0": {
+        "n_pairs": 3,
+        "median_ratio": 3.992787,
+        "ratios_raw": [
+          3.992787,
+          4.22144,
+          3.715135
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "s3",
+    "row_group": "rg256k",
+    "scale": "4m"
+  }
+}

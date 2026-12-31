@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:31:42.695969",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "db728daf-cced-4f97-8bc3-4abb848deeb5",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q2",
+    "partition": "nvme_cold_rg1m_1m"
+  },
+  "metrics": {
+    "duration_seconds": 17.36718533400017,
+    "duration_mean": 17.38885271199979,
+    "duration_p95": 17.43792730319965,
+    "duration_iqr": 0.04610112099999242,
+    "durations_raw": [
+      17.44578752199959,
+      17.36718533400017,
+      17.353585279999606
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.03246381400094833,
+    "peak_rss_bytes": 300695552,
+    "init_seconds": 0.010409694999907515,
+    "row_count": 13,
+    "result_hash": "03cf3c130a93c17f",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      300695552,
+      301191168,
+      300380160
+    ],
+    "init_seconds_raw": [
+      0.01045760600027279,
+      0.01027223599885474,
+      0.010409694999907515
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 13,
+      "result_hash": "03cf3c130a93c17f"
+    },
+    "explain_file": "explain/duckdb_2_0__q2__nvme_cold_rg1m_1m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 28.093056,
+        "ratios_raw": [
+          28.093056,
+          27.69886,
+          28.217212
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "1m"
+  }
+}

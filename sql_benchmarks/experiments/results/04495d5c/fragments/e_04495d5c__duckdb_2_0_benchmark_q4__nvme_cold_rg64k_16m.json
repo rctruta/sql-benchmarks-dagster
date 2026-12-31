@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T00:22:11.061401",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "13b7e28e-dbb5-49c3-a7af-3a31b0b44803",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q4",
+    "partition": "nvme_cold_rg64k_16m"
+  },
+  "metrics": {
+    "duration_seconds": 24.4611777959999,
+    "duration_mean": 24.46425388566604,
+    "duration_p95": 24.493793091299086,
+    "duration_iqr": 0.03162508249988605,
+    "durations_raw": [
+      24.434166847999222,
+      24.4611777959999,
+      24.497417012998994
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.053985706999810645,
+    "peak_rss_bytes": 1316552704,
+    "init_seconds": 0.0338546889997815,
+    "row_count": 3,
+    "result_hash": "e57a4e96c1d0d7bf",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      1300623360,
+      1328623616,
+      1316552704
+    ],
+    "init_seconds_raw": [
+      0.0338546889997815,
+      0.03359533600087161,
+      0.03399191700009396
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 3,
+      "result_hash": "e57a4e96c1d0d7bf"
+    },
+    "explain_file": "explain/duckdb_2_0__q4__nvme_cold_rg64k_16m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 13.236568,
+        "ratios_raw": [
+          17.329196,
+          13.236568,
+          9.268792
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg64k",
+    "scale": "16m"
+  }
+}

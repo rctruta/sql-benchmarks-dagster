@@ -1,0 +1,57 @@
+analyzed_plan | ┌─────────────────────────────────────┐
+│┌───────────────────────────────────┐│
+││         HTTPFS HTTP Stats         ││
+││                                   ││
+││            in: 80.1 MiB           ││
+││            out: 0 bytes           ││
+││              #HEAD: 1             ││
+││              #GET: 44             ││
+││              #PUT: 0              ││
+││              #POST: 0             ││
+││             #DELETE: 0            ││
+││            #OPTIONS: 0            ││
+│└───────────────────────────────────┘│
+└─────────────────────────────────────┘
+╭─ Summary ──────────╮
+│ Total Time: 0.406s │
+│ Data Read: 84.0 MB │
+╰────────────────────╯
+╭─ Order By ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Order By: EventTime ASC                                                                                          │
+│ 10 rows                                                                                                      0µs │
+╰─────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────╯
+╭─ Hash Join ─────────────────────────────────────────────┴────────────────────────────────────────────────────────╮
+│ Join Type: SEMI                                                                                                  │
+│ Conditions:                                                                                                      │
+│ file_index = file_index, file_row_number = file_row_number                                                       │
+│ 10 rows                                                                                                      0µs │
+╰─────────────────────────────────────────────────────────┰┰───────────────────────────────────────────────────────╯
+                                                          ┃┠────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─ Table Scan ────────────────────────────────────────────┚┖───────────────────────────────────────────────────────╮  ╭─ Top N ─────────────────────────────────────────┴─────────────────────────────────────────────────╮
+│ Function: PARQUET_SCAN                                                                                           │  │ Top: 10                                                                                           │
+│ Projections: WatchID, JavaEnable, Title, GoodEvent, EventTime, EventDate, CounterID, ClientIP, RegionID, UserID, │  │ Order By: EventTime ASC                                                                           │
+│              CounterClass, OS, UserAgent, URL, Referer, IsRefresh, RefererCategoryID, RefererRegionID,           │  │ 10 rows                                                                                       0µs │
+│              URLCategoryID, URLRegionID, ResolutionWidth, ResolutionHeight, ResolutionDepth, FlashMajor,         │  ╰─────────────────────────────────────────────────┬─────────────────────────────────────────────────╯
+│              FlashMinor, FlashMinor2, NetMajor, NetMinor, UserAgentMajor, UserAgentMinor, CookieEnable,          │  ╭─ Table Scan ────────────────────────────────────┴─────────────────────────────────────────────────╮
+│              JavascriptEnable, IsMobile, MobilePhone, MobilePhoneModel, Params, IPNetworkID, TraficSourceID,     │  │ Function: PARQUET_SCAN                                                                            │
+│              SearchEngineID, SearchPhrase, AdvEngineID, IsArtifical, WindowClientWidth, WindowClientHeight,      │  │ Projections: EventTime                                                                            │
+│              ClientTimeZone, ClientEventTime, SilverlightVersion1, SilverlightVersion2, SilverlightVersion3,     │  │ Filters:                                                                                          │
+│              SilverlightVersion4, PageCharset, CodeVersion, IsLink, IsDownload, IsNotBounce, FUniqID,            │  │ optional: Dynamic Filter (EventTime), contains(URL, 'google')                                     │
+│              OriginalURL, HID, IsOldCounter, IsEvent, IsParameter, DontCountHits, WithHash, HitColor,            │  │ Total Files Read: 1                                                                               │
+│              LocalEventTime, Age, Sex, Income, Interests, Robotness, RemoteIP, WindowName, OpenerName,           │  │ Filename(s):                                                                                      │
+│              HistoryLength, BrowserLanguage, BrowserCountry, SocialNetwork, SocialAction, HTTPError, SendTiming, │  │ s3://sbd-study-a-202612302103-51328911/study_b_native/staging/hits_s3_same_region_rg1m_1m.parquet │
+│              DNSTiming, ConnectTiming, ResponseStartTiming, ResponseEndTiming, FetchTiming,                      │  │ Row Groups Scanned: 1 / 1                                                                         │
+│              SocialSourceNetworkID, SocialSourcePage, ParamPrice, ParamOrderID, ParamCurrency, ParamCurrencyID,  │  │ 95 rows                                                                                   130.0ms │
+│              OpenstatServiceName, OpenstatCampaignID, OpenstatAdID, OpenstatSourceID, UTMSource, UTMMedium,      │  ╰───────────────────────────────────────────────────────────────────────────────────────────────────╯
+│              UTMCampaign, UTMContent, UTMTerm, FromTag, HasGCLID, RefererHash, URLHash, CLID                     │
+│ Filters:                                                                                                         │
+│ optional: contains(URL, 'google')                                                                                │
+│ Dynamic Filters:                                                                                                 │
+│ file_index = 0,                                                                                                  │
+│ optional: (file_row_number IN (130994, 130995, 584482, 734925, 734927, 738471, 773423, 773424, 856160, 943202))  │
+│ Total Files Read: 1                                                                                              │
+│ Filename(s):                                                                                                     │
+│ s3://sbd-study-a-202612302103-51328911/study_b_native/staging/hits_s3_same_region_rg1m_1m.parquet                │
+│ Row Groups Scanned: 1 / 1                                                                                        │
+│ 14,336 rows                                                                                              100.0ms │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

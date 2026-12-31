@@ -1,0 +1,92 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T01:47:36.704228",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "dc3d7d69-a2cc-4072-983c-822401d86d47",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q1",
+    "partition": "s3_same_region_rg64k_16m"
+  },
+  "metrics": {
+    "duration_seconds": 13.250451845997304,
+    "duration_mean": 13.279871700332782,
+    "duration_p95": 13.417043849402035,
+    "duration_iqr": 0.14097244450204016,
+    "durations_raw": [
+      13.43555407200256,
+      13.15360918299848,
+      13.250451845997304
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.053381022000394296,
+    "peak_rss_bytes": 2828906496,
+    "init_seconds": 0.1472431170004711,
+    "row_count": 16,
+    "result_hash": "612a833dbd27033c",
+    "duckdb_version": "2.0.0",
+    "storage_mode": "s3",
+    "s3_bucket": "sbd-study-a-202612302103-51328911",
+    "s3_region": "us-east-1",
+    "s3_head_rtt_ms": 13.22,
+    "peak_rss_raw": [
+      2828906496,
+      2826993664,
+      2831183872
+    ],
+    "init_seconds_raw": [
+      0.32293881900113774,
+      0.1472431170004711,
+      0.1216528759978246
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 16,
+      "result_hash": "612a833dbd27033c"
+    },
+    "explain_file": "explain/duckdb_2_0__q1__s3_same_region_rg64k_16m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 3.725889,
+        "ratios_raw": [
+          3.725889,
+          3.919431,
+          3.694021
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "s3",
+    "row_group": "rg64k",
+    "scale": "16m"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "avg_rg_uncomp_mb": 306.26,
+  "column_names": [
+    "data"
+  ],
+  "file_bytes": 109456668,
+  "file_mib": 104.39,
+  "filename": "bluesky_s3_same_region_rg1m_1m.parquet",
+  "footer_bytes": 6113,
+  "footer_kib": 5.97,
+  "max_rows_per_rg": 1000000,
+  "min_rows_per_rg": 1000000,
+  "num_columns": 18,
+  "num_row_groups": 1,
+  "num_rows": 1000000,
+  "partition": "s3_same_region_rg1m_1m",
+  "table": "bluesky"
+}

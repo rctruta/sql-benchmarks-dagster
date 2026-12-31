@@ -1,0 +1,2 @@
+Plan with Metrics | ProjectionExec: expr=[4000000 as count(*)], metrics=[output_rows=1, elapsed_compute=3.08µs, output_bytes=8.0 B, output_batches=1, expr_0_eval_time=1.84µs]
+  PlaceholderRowExec, metrics=[]

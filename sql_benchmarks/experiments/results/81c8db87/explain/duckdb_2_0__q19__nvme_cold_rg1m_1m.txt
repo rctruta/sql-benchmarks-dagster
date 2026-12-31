@@ -1,0 +1,14 @@
+analyzed_plan | ╭─ Summary ───────────╮
+│ Total Time: 0.0083s │
+│ Data Read:   1.1 MB │
+╰─────────────────────╯
+╭─ Table Scan ─────────────────────────────────────────────────────────────────╮
+│ Function: PARQUET_SCAN                                                       │
+│ Projections: UserID                                                          │
+│ Filters: UserID = 435090932899640449                                         │
+│ Total Files Read: 1                                                          │
+│ Filename(s):                                                                 │
+│ /mnt/nvme/tmp/sb_resume_81c8db87/data/staging/hits_nvme_cold_rg1m_1m.parquet │
+│ Row Groups Scanned: 1 / 1                                                    │
+│ 0 rows                                                                   0µs │
+╰──────────────────────────────────────────────────────────────────────────────╯

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 01_bootstrap.sh — Provision an AWS EC2 c7gd.2xlarge (Ubuntu 24.04 ARM64) host
-# to reproduce sqlbenchdag EC2 NVMe vs. same-region S3 studies (c928f745, 47cc581c).
+# to reproduce sqlbenchdag EC2 NVMe vs. same-region S3 studies (04495d5c, 81c8db87).
 #
 # Environment overrides (all optional):
 #   DFV_COMMIT     datafusion-variant git rev to compile (default: dcb3870)

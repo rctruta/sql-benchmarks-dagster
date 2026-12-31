@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T00:01:24.505475",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "1b56f76e-b8c7-47ad-9d54-e0289afb3b76",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q7",
+    "partition": "nvme_cold_rg256k_16m"
+  },
+  "metrics": {
+    "duration_seconds": 22.743467883999983,
+    "duration_mean": 22.730760368999956,
+    "duration_p95": 22.749811948900607,
+    "duration_iqr": 0.02611023350073083,
+    "durations_raw": [
+      22.750516845000675,
+      22.698296377999213,
+      22.743467883999983
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.03774376100045629,
+    "peak_rss_bytes": 1708183552,
+    "init_seconds": 0.0167410590001964,
+    "row_count": 10,
+    "result_hash": "e8e9d51b964fdc28",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      1697308672,
+      1716482048,
+      1708183552
+    ],
+    "init_seconds_raw": [
+      0.01670430600097461,
+      0.0167410590001964,
+      0.017003828999804682
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 10,
+      "result_hash": "e8e9d51b964fdc28"
+    },
+    "explain_file": "explain/duckdb_2_0__q7__nvme_cold_rg256k_16m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 11.251492,
+        "ratios_raw": [
+          11.251492,
+          12.236278,
+          8.592168
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg256k",
+    "scale": "16m"
+  }
+}

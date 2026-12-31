@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:34:10.309406",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "db728daf-cced-4f97-8bc3-4abb848deeb5",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q5",
+    "partition": "nvme_cold_rg1m_1m"
+  },
+  "metrics": {
+    "duration_seconds": 8.596660574999987,
+    "duration_mean": 8.599774505333093,
+    "duration_p95": 8.613939485099399,
+    "duration_iqr": 0.014527893499689526,
+    "durations_raw": [
+      8.615859363999334,
+      8.596660574999987,
+      8.586803576999955
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.03246381400094833,
+    "peak_rss_bytes": 235307008,
+    "init_seconds": 0.010384508001152426,
+    "row_count": 3,
+    "result_hash": "323496e0a390d3ec",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      238968832,
+      235307008,
+      234795008
+    ],
+    "init_seconds_raw": [
+      0.010384508001152426,
+      0.010250262001136434,
+      0.010513322000406333
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 3,
+      "result_hash": "323496e0a390d3ec"
+    },
+    "explain_file": "explain/duckdb_2_0__q5__nvme_cold_rg1m_1m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 17.124822,
+        "ratios_raw": [
+          16.993805,
+          17.124822,
+          17.208023
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "1m"
+  }
+}

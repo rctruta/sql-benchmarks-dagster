@@ -1,0 +1,8 @@
+Plan with Metrics:
+ProjectionExec: expr=[count(Int64(1))@0 as count(*)], metrics=[output_rows=1, elapsed_compute=820ns, output_bytes=8.0 B, output_batches=1, expr_0_eval_time=248ns]
+  AggregateExec: mode=Final, gby=[], aggr=[count(Int64(1))], metrics=[output_rows=1, elapsed_compute=305.47µs, output_bytes=8.0 B, output_batches=1]
+    CoalescePartitionsExec, metrics=[output_rows=8, elapsed_compute=18.07µs, output_bytes=64.0 B, output_batches=8]
+      AggregateExec: mode=Partial, gby=[], aggr=[count(Int64(1))], metrics=[output_rows=8, elapsed_compute=133.50µs, output_bytes=64.0 B, output_batches=8]
+        RepartitionExec: partitioning=RoundRobinBatch(8), input_partitions=1, metrics=[output_rows=168.7 K, elapsed_compute=19.48µs, output_bytes=0.0 B, output_batches=27, spill_count=0, spilled_bytes=0.0 B, spilled_rows=0, fetch_time=110.88ms, repartition_time=1ns, send_time=153.64µs]
+          ProjectionExec: expr=[], metrics=[output_rows=168.7 K, elapsed_compute=36.97µs, output_bytes=0.0 B, output_batches=175]
+            LanceRead: uri=study_b_native/lance/hits_4m.lance/data, projection=[AdvEngineID], num_fragments=4, range_before=None, range_after=None, row_id=true, row_addr=false, full_filter=AdvEngineID != Int16(0), refine_filter=AdvEngineID != Int16(0), metrics=[output_rows=168.7 K, elapsed_compute=89.97ms, output_bytes=0.0 B, output_batches=0, fragments_scanned=4, ranges_scanned=4, rows_scanned=4.00 M, bytes_read=551.5 K, iops=12, requests=12, decode_time=72.33ms, task_wait_time=89.94ms]

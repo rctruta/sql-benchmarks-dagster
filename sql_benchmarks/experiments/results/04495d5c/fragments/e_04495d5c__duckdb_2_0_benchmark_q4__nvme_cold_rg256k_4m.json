@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T00:05:54.000768",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "49a186af-29ed-444e-b39e-27d2a3df90ab",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q4",
+    "partition": "nvme_cold_rg256k_4m"
+  },
+  "metrics": {
+    "duration_seconds": 5.324162688999422,
+    "duration_mean": 5.3163730203335335,
+    "duration_p95": 5.3550133984006605,
+    "duration_iqr": 0.045963069000208634,
+    "durations_raw": [
+      5.324162688999422,
+      5.266515117000381,
+      5.358441255000798
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.03402031000041461,
+    "peak_rss_bytes": 881426432,
+    "init_seconds": 0.012187131998871337,
+    "row_count": 3,
+    "result_hash": "e57a4e96c1d0d7bf",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      876445696,
+      882151424,
+      881426432
+    ],
+    "init_seconds_raw": [
+      0.012198911999803386,
+      0.012107296999602113,
+      0.012187131998871337
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 3,
+      "result_hash": "e57a4e96c1d0d7bf"
+    },
+    "explain_file": "explain/duckdb_2_0__q4__nvme_cold_rg256k_4m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 13.277214,
+        "ratios_raw": [
+          13.277214,
+          13.199286,
+          13.429677
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg256k",
+    "scale": "4m"
+  }
+}

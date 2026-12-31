@@ -1,0 +1,4 @@
+analyzed_plan | ╭─ Summary ───────────╮
+│ Total Time: 0.0000s │
+│ Data Read:   1.9 MB │
+╰─────────────────────╯

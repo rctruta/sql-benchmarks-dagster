@@ -1,0 +1,18 @@
+{
+  "avg_rg_uncomp_mb": 18.76,
+  "column_names": [
+    "data"
+  ],
+  "file_bytes": 446255076,
+  "file_mib": 425.58,
+  "filename": "bluesky_nvme_cold_rg64k_4m.parquet",
+  "footer_bytes": 204214,
+  "footer_kib": 199.43,
+  "max_rows_per_rg": 65536,
+  "min_rows_per_rg": 2304,
+  "num_columns": 18,
+  "num_row_groups": 62,
+  "num_rows": 4000000,
+  "partition": "nvme_cold_rg64k_4m",
+  "table": "bluesky"
+}

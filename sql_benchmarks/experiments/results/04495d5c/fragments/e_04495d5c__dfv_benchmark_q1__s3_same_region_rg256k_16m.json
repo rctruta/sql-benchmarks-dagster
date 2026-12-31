@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T01:18:14.035031",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "2d46ec4b-2e35-44bb-bbe5-d94fd6459f8e",
+    "engine": "dfv",
+    "asset": "e_04495d5c__dfv_benchmark_q1",
+    "partition": "s3_same_region_rg256k_16m"
+  },
+  "metrics": {
+    "duration_seconds": 3.223,
+    "duration_mean": 3.2416666666666667,
+    "duration_p95": 3.2887,
+    "duration_iqr": 0.04499999999999993,
+    "durations_raw": [
+      3.296,
+      3.206,
+      3.223
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 1367236608,
+    "init_seconds": 0.304,
+    "row_count": 16,
+    "storage_mode": "s3",
+    "s3_bucket": "sbd-study-a-202612302103-51328911",
+    "s3_region": "us-east-1",
+    "s3_head_rtt_ms": 9.64,
+    "peak_rss_raw": [
+      885383168,
+      1367236608,
+      1367236608
+    ],
+    "init_seconds_raw": [
+      0.304,
+      0.304,
+      0.327
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      0,
+      1,
+      0
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 16,
+      "result_hash": "612a833dbd27033c"
+    },
+    "explain_file": "explain/dfv__q1__s3_same_region_rg256k_16m.txt",
+    "paired_vs": {
+      "duckdb_2_0": {
+        "n_pairs": 3,
+        "median_ratio": 0.240387,
+        "ratios_raw": [
+          0.249442,
+          0.238035,
+          0.240387
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "s3",
+    "row_group": "rg256k",
+    "scale": "16m"
+  }
+}

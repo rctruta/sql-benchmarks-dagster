@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:45:14.371908",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "c48d22cc-7148-42bc-a848-0a63275d919b",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q3",
+    "partition": "nvme_cold_rg1m_8m"
+  },
+  "metrics": {
+    "duration_seconds": 15.80298384299931,
+    "duration_mean": 15.866284150667221,
+    "duration_p95": 16.004984257500475,
+    "duration_iqr": 0.12949444349942496,
+    "durations_raw": [
+      16.027428748000602,
+      15.80298384299931,
+      15.768439861001752
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.033679398000458605,
+    "peak_rss_bytes": 1291984896,
+    "init_seconds": 0.011657394999929238,
+    "row_count": 9,
+    "result_hash": "f8c6ad771aa6a0bb",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      1290203136,
+      1295667200,
+      1291984896
+    ],
+    "init_seconds_raw": [
+      0.011657394999929238,
+      0.011731425998732448,
+      0.011599977000514627
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 9,
+      "result_hash": "f8c6ad771aa6a0bb"
+    },
+    "explain_file": "explain/duckdb_2_0__q3__nvme_cold_rg1m_8m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 18.164349,
+        "ratios_raw": [
+          21.228382,
+          18.164349,
+          12.50471
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "8m"
+  }
+}
