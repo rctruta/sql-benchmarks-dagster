@@ -1,0 +1,26 @@
+analyzed_plan | ╭─ Summary ───────────╮
+│ Total Time: 0.0513s │
+│ Data Read:   3.9 MB │
+╰─────────────────────╯
+╭─ Projection ──────────────────────────────────────────────────────────────────╮
+│ Projections:                                                                  │
+│ #0, #1, "/"(CAST(#2 AS DOUBLE), CAST(#1 AS DOUBLE))                           │
+│ 1 row                                                                     0µs │
+╰───────────────────────────────────────┬───────────────────────────────────────╯
+╭─ Ungrouped Aggregate ─────────────────┴───────────────────────────────────────╮
+│ Aggregates: sum(#0), count_star(), sum(#1)                                    │
+│ 1 row                                                                  20.0ms │
+╰───────────────────────────────────────┒┎──────────────────────────────────────╯
+╭─ Projection ──────────────────────────┚┖──────────────────────────────────────╮
+│ Projections: AdvEngineID, ResolutionWidth                                     │
+│ 8,000,000 rows                                                            0µs │
+╰───────────────────────────────────────┒┎──────────────────────────────────────╯
+╭─ Table Scan ──────────────────────────┚┖──────────────────────────────────────╮
+│ Function: PARQUET_SCAN                                                        │
+│ Projections: ResolutionWidth, AdvEngineID                                     │
+│ Total Files Read: 1                                                           │
+│ Filename(s):                                                                  │
+│ /mnt/nvme/tmp/sb_resume_81c8db87/data/staging/hits_nvme_cold_rg64k_8m.parquet │
+│ Row Groups Scanned: 123 / 123                                                 │
+│ 8,000,000 rows                                                         50.0ms │
+╰───────────────────────────────────────────────────────────────────────────────╯

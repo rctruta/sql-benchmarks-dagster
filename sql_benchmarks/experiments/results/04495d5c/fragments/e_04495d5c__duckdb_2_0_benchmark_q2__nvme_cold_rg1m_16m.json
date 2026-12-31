@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:21:26.104000",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "93bf5785-3096-42aa-b07e-9f2b53b57739",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q2",
+    "partition": "nvme_cold_rg1m_16m"
+  },
+  "metrics": {
+    "duration_seconds": 37.63262365599985,
+    "duration_mean": 37.612564705332865,
+    "duration_p95": 37.75067832190034,
+    "duration_iqr": 0.16126027700101986,
+    "durations_raw": [
+      37.763795507000395,
+      37.63262365599985,
+      37.441274952998356
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.032553783001276315,
+    "peak_rss_bytes": 2529251328,
+    "init_seconds": 0.01263375600137806,
+    "row_count": 14,
+    "result_hash": "6bf63ad18b72da73",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      2493673472,
+      2529251328,
+      2556002304
+    ],
+    "init_seconds_raw": [
+      0.01263375600137806,
+      0.012678303000939195,
+      0.012541997999505838
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 14,
+      "result_hash": "6bf63ad18b72da73"
+    },
+    "explain_file": "explain/duckdb_2_0__q2__nvme_cold_rg1m_16m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 17.869242,
+        "ratios_raw": [
+          20.346873,
+          17.869242,
+          14.37285
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "16m"
+  }
+}

@@ -1,0 +1,56 @@
+analyzed_plan | ╭─ Summary ───────────╮
+│ Total Time: 0.0605s │
+│ Data Read:  14.3 MB │
+╰─────────────────────╯
+╭─ Top N ────────────────────────────────────────────────────────────────────────╮
+│ Top: 10                                                                        │
+│ Order By: c DESC                                                               │
+│ 10 rows                                                                    0µs │
+╰────────────────────────────────────────┬───────────────────────────────────────╯
+╭─ CTE ──────────────────────────────────┴───────────────────────────────────────╮
+│ CTE Name: __aggregate_cte_13                                                   │
+│ Table Index: 13                                                                │
+│ Execution Mode: STREAMING_FANOUT                                               │
+│ Fanout Mode: DIRECT                                                            │
+│ Consumers: 2                                                                   │
+│ Direct Consumers: 2                                                            │
+│ Buffered Consumers: 0                                                          │
+│ Chunk Storage: NONE                                                            │
+│ Order Mode: BATCH_INDEX                                                        │
+│ 0 rows                                                                 160.0ms │
+╰────────────────────────────────────────┰┰──────────────────────────────────────╯
+                                         ┃┠──────────────────────────────────────────────────────────────╮
+╭─ Table Scan ───────────────────────────┚┖──────────────────────────────────────╮  ╭─ Projection ───────┴───────────────────╮
+│ Function: PARQUET_SCAN                                                         │  │ Projections: #3, #0, #1, #2, #4        │
+│ Projections: RegionID, UserID, ResolutionWidth, AdvEngineID                    │  │ 3,013 rows                         0µs │
+│ Total Files Read: 1                                                            │  ╰────────────────────┬───────────────────╯
+│ Filename(s):                                                                   │  ╭─ Hash Join ────────┴───────────────────╮
+│ /mnt/nvme/tmp/sb_resume_81c8db87/data/staging/hits_nvme_cold_rg256k_4m.parquet │  │ Join Type: INNER                       │
+│ Row Groups Scanned: 16 / 16                                                    │  │ Conditions: #0 IS NOT DISTINCT FROM #0 │
+│ 4,000,000 rows                                                          80.0ms │  │ 3,013 rows                         0µs │
+╰────────────────────────────────────────────────────────────────────────────────╯  ╰────────────────────┬───────────────────╯
+                                                                                                         ├────────────────────────────────────╮
+                                                                                    ╭─ Hash Group By ────┴───────────────────╮  ╭─ Hash Group By ──────────╮
+                                                                                    │ Groups: #0                             │  │ Groups: #0               │
+                                                                                    │ Aggregates: sum(#1), count_star(),     │  │ Aggregates: count_star() │
+                                                                                    │             avg(#2)                    │  │ 3,013 rows        10.0ms │
+                                                                                    │ 3,013 rows                      60.0ms │  ╰─────────────┬────────────╯
+                                                                                    ╰────────────────────┒┎──────────────────╯  ╭─ Projection ┴────────────╮
+                                                                                    ╭─ Projection ───────┚┖──────────────────╮  │ Projections: #0          │
+                                                                                    │ Projections: RegionID, AdvEngineID,    │  │ 892,643 rows         0µs │
+                                                                                    │              ResolutionWidth           │  ╰─────────────┬────────────╯
+                                                                                    │ 4,000,000 rows                     0µs │  ╭─ Hash Group By ──────────╮
+                                                                                    ╰────────────────────┒┎──────────────────╯  │ Groups: #0, #1           │
+                                                                                    ╭─ CTE Scan ─────────┚┖──────────────────╮  │ 892,643 rows     120.0ms │
+                                                                                    │ CTE Index: 13                          │  ╰─────────────┒┎───────────╯
+                                                                                    │ CTE Mode: DIRECT                       │  ╭─ Projection ┚┖───────────╮
+                                                                                    │ Consumer: 0                            │  │ Projections: RegionID,   │
+                                                                                    │ 4,000,000 rows                     0µs │  │              UserID      │
+                                                                                    ╰────────────────────────────────────────╯  │ 4,000,000 rows       0µs │
+                                                                                                                                ╰─────────────┒┎───────────╯
+                                                                                                                                ╭─ CTE Scan ──┚┖───────────╮
+                                                                                                                                │ CTE Index: 13            │
+                                                                                                                                │ CTE Mode: DIRECT         │
+                                                                                                                                │ Consumer: 1              │
+                                                                                                                                │ 4,000,000 rows       0µs │
+                                                                                                                                ╰──────────────────────────╯

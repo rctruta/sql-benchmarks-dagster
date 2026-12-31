@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T00:28:28.804067",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "26fe6c1a-be2e-4a0e-a939-c88be255820c",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q1",
+    "partition": "nvme_cold_rg64k_1m"
+  },
+  "metrics": {
+    "duration_seconds": 0.8547404000000824,
+    "duration_mean": 0.8537207013335623,
+    "duration_p95": 0.8577039695008353,
+    "duration_iqr": 0.0048224030006167595,
+    "durations_raw": [
+      0.8547404000000824,
+      0.8483884489996854,
+      0.8580332550009189
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.03352673200060963,
+    "peak_rss_bytes": 453251072,
+    "init_seconds": 0.011967561000346905,
+    "row_count": 15,
+    "result_hash": "5f7eab9dc7dee433",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      453251072,
+      452612096,
+      453640192
+    ],
+    "init_seconds_raw": [
+      0.015186347000053502,
+      0.011887384000146994,
+      0.011967561000346905
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 15,
+      "result_hash": "5f7eab9dc7dee433"
+    },
+    "explain_file": "explain/duckdb_2_0__q1__nvme_cold_rg64k_1m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 6.37866,
+        "ratios_raw": [
+          6.37866,
+          6.192616,
+          6.500252
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg64k",
+    "scale": "1m"
+  }
+}

@@ -1,0 +1,493 @@
+{
+    "experiment_id": "04495d5c",
+    "timestamp": 1798683466.28423,
+    "config_id": "config_04495d5c",
+    "environment": {
+        "python": "3.12.3",
+        "duckdb": "1.5.3",
+        "dagster": "1.13.31",
+        "os": "Linux 7.0.0-1021-aws",
+        "machine": "aarch64",
+        "cpu_count_logical": 8,
+        "cpu_count_physical": 8,
+        "ram_total_gb": 15.3,
+        "duckdb_extensions": {
+            "core_functions": "v1.5.3",
+            "icu": "v1.5.3",
+            "json": "v1.5.3",
+            "parquet": "v1.5.3"
+        },
+        "polars": "2.2.0"
+    },
+    "dataset_seed": 42,
+    "generator": "sqlbenchdag@2764a5b",
+    "provenance": {
+        "runner": "sqlbenchdag",
+        "generator": "sqlbenchdag@2764a5b",
+        "target_yaml": "study_a_ec2.yaml",
+        "cache_mode": "cold_os",
+        "parity_mode": "row_count",
+        "capture_explain": true
+    },
+    "host_quietness": {
+        "status": "quiet",
+        "quiet": true,
+        "policy": "enforce",
+        "override_used": false,
+        "cpu_percent": 0.0,
+        "load_1m": 0.21,
+        "load_5m": 1.18,
+        "load_15m": 2.34,
+        "load_per_core": 0.026,
+        "ram_available_gb": 14.62,
+        "thresholds": {
+            "max_cpu_percent": 25.0,
+            "max_load_per_core": 0.75,
+            "min_available_ram_gb": 2.0
+        },
+        "reasons": [],
+        "sampled_at_utc": "2026-12-30T23:17:32Z"
+    },
+    "worker_versions": {
+        "duckdb_2_0": "2.0.0"
+    },
+    "s3_head_rtt_ms": {
+        "median_ms": 8.92,
+        "bucket": "sbd-study-a-202612302103-51328911",
+        "region": "us-east-1"
+    },
+    "physical_layout": [
+        {
+            "avg_rg_uncomp_mb": 310.31,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 1753764475,
+            "file_mib": 1672.52,
+            "filename": "bluesky_nvme_cold_rg1m_16m.parquet",
+            "footer_bytes": 56346,
+            "footer_kib": 55.03,
+            "max_rows_per_rg": 1048576,
+            "min_rows_per_rg": 271360,
+            "num_columns": 18,
+            "num_row_groups": 16,
+            "num_rows": 16000000,
+            "partition": "nvme_cold_rg1m_16m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 306.26,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 109456668,
+            "file_mib": 104.39,
+            "filename": "bluesky_nvme_cold_rg1m_1m.parquet",
+            "footer_bytes": 6113,
+            "footer_kib": 5.97,
+            "max_rows_per_rg": 1000000,
+            "min_rows_per_rg": 1000000,
+            "num_columns": 18,
+            "num_row_groups": 1,
+            "num_rows": 1000000,
+            "partition": "nvme_cold_rg1m_1m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 308.56,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 440032296,
+            "file_mib": 419.65,
+            "filename": "bluesky_nvme_cold_rg1m_4m.parquet",
+            "footer_bytes": 16175,
+            "footer_kib": 15.8,
+            "max_rows_per_rg": 1048576,
+            "min_rows_per_rg": 854272,
+            "num_columns": 18,
+            "num_row_groups": 4,
+            "num_rows": 4000000,
+            "partition": "nvme_cold_rg1m_4m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 310.1,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 879460361,
+            "file_mib": 838.72,
+            "filename": "bluesky_nvme_cold_rg1m_8m.parquet",
+            "footer_bytes": 29584,
+            "footer_kib": 28.89,
+            "max_rows_per_rg": 1048576,
+            "min_rows_per_rg": 659968,
+            "num_columns": 18,
+            "num_row_groups": 8,
+            "num_rows": 8000000,
+            "partition": "nvme_cold_rg1m_8m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 79.12,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 1764076937,
+            "file_mib": 1682.35,
+            "filename": "bluesky_nvme_cold_rg256k_16m.parquet",
+            "footer_bytes": 207679,
+            "footer_kib": 202.81,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 9216,
+            "num_columns": 18,
+            "num_row_groups": 62,
+            "num_rows": 16000000,
+            "partition": "nvme_cold_rg256k_16m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 75.62,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 110092919,
+            "file_mib": 104.99,
+            "filename": "bluesky_nvme_cold_rg256k_1m.parquet",
+            "footer_bytes": 15852,
+            "footer_kib": 15.48,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 213568,
+            "num_columns": 18,
+            "num_row_groups": 4,
+            "num_rows": 1000000,
+            "partition": "nvme_cold_rg256k_1m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 76.07,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 442461712,
+            "file_mib": 421.96,
+            "filename": "bluesky_nvme_cold_rg256k_4m.parquet",
+            "footer_bytes": 55649,
+            "footer_kib": 54.34,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 67840,
+            "num_columns": 18,
+            "num_row_groups": 16,
+            "num_rows": 4000000,
+            "partition": "nvme_cold_rg256k_4m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 79.03,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 884463064,
+            "file_mib": 843.49,
+            "filename": "bluesky_nvme_cold_rg256k_8m.parquet",
+            "footer_bytes": 105322,
+            "footer_kib": 102.85,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 135680,
+            "num_columns": 18,
+            "num_row_groups": 31,
+            "num_rows": 8000000,
+            "partition": "nvme_cold_rg256k_8m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 19.1,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 1779359166,
+            "file_mib": 1696.93,
+            "filename": "bluesky_nvme_cold_rg64k_16m.parquet",
+            "footer_bytes": 800693,
+            "footer_kib": 781.93,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 9216,
+            "num_columns": 18,
+            "num_row_groups": 245,
+            "num_rows": 16000000,
+            "partition": "nvme_cold_rg64k_16m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 18.02,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 110833058,
+            "file_mib": 105.7,
+            "filename": "bluesky_nvme_cold_rg64k_1m.parquet",
+            "footer_bytes": 53929,
+            "footer_kib": 52.67,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 16960,
+            "num_columns": 18,
+            "num_row_groups": 16,
+            "num_rows": 1000000,
+            "partition": "nvme_cold_rg64k_1m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 18.76,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 446255076,
+            "file_mib": 425.58,
+            "filename": "bluesky_nvme_cold_rg64k_4m.parquet",
+            "footer_bytes": 204214,
+            "footer_kib": 199.43,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 2304,
+            "num_columns": 18,
+            "num_row_groups": 62,
+            "num_rows": 4000000,
+            "partition": "nvme_cold_rg64k_4m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 19.02,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 891993242,
+            "file_mib": 850.67,
+            "filename": "bluesky_nvme_cold_rg64k_8m.parquet",
+            "footer_bytes": 403087,
+            "footer_kib": 393.64,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 4608,
+            "num_columns": 18,
+            "num_row_groups": 123,
+            "num_rows": 8000000,
+            "partition": "nvme_cold_rg64k_8m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 310.31,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 1753764475,
+            "file_mib": 1672.52,
+            "filename": "bluesky_s3_same_region_rg1m_16m.parquet",
+            "footer_bytes": 56346,
+            "footer_kib": 55.03,
+            "max_rows_per_rg": 1048576,
+            "min_rows_per_rg": 271360,
+            "num_columns": 18,
+            "num_row_groups": 16,
+            "num_rows": 16000000,
+            "partition": "s3_same_region_rg1m_16m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 306.26,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 109456668,
+            "file_mib": 104.39,
+            "filename": "bluesky_s3_same_region_rg1m_1m.parquet",
+            "footer_bytes": 6113,
+            "footer_kib": 5.97,
+            "max_rows_per_rg": 1000000,
+            "min_rows_per_rg": 1000000,
+            "num_columns": 18,
+            "num_row_groups": 1,
+            "num_rows": 1000000,
+            "partition": "s3_same_region_rg1m_1m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 308.56,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 440032296,
+            "file_mib": 419.65,
+            "filename": "bluesky_s3_same_region_rg1m_4m.parquet",
+            "footer_bytes": 16175,
+            "footer_kib": 15.8,
+            "max_rows_per_rg": 1048576,
+            "min_rows_per_rg": 854272,
+            "num_columns": 18,
+            "num_row_groups": 4,
+            "num_rows": 4000000,
+            "partition": "s3_same_region_rg1m_4m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 310.1,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 879460361,
+            "file_mib": 838.72,
+            "filename": "bluesky_s3_same_region_rg1m_8m.parquet",
+            "footer_bytes": 29584,
+            "footer_kib": 28.89,
+            "max_rows_per_rg": 1048576,
+            "min_rows_per_rg": 659968,
+            "num_columns": 18,
+            "num_row_groups": 8,
+            "num_rows": 8000000,
+            "partition": "s3_same_region_rg1m_8m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 79.12,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 1764076937,
+            "file_mib": 1682.35,
+            "filename": "bluesky_s3_same_region_rg256k_16m.parquet",
+            "footer_bytes": 207679,
+            "footer_kib": 202.81,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 9216,
+            "num_columns": 18,
+            "num_row_groups": 62,
+            "num_rows": 16000000,
+            "partition": "s3_same_region_rg256k_16m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 75.62,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 110092919,
+            "file_mib": 104.99,
+            "filename": "bluesky_s3_same_region_rg256k_1m.parquet",
+            "footer_bytes": 15852,
+            "footer_kib": 15.48,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 213568,
+            "num_columns": 18,
+            "num_row_groups": 4,
+            "num_rows": 1000000,
+            "partition": "s3_same_region_rg256k_1m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 76.07,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 442461712,
+            "file_mib": 421.96,
+            "filename": "bluesky_s3_same_region_rg256k_4m.parquet",
+            "footer_bytes": 55649,
+            "footer_kib": 54.34,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 67840,
+            "num_columns": 18,
+            "num_row_groups": 16,
+            "num_rows": 4000000,
+            "partition": "s3_same_region_rg256k_4m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 79.03,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 884463064,
+            "file_mib": 843.49,
+            "filename": "bluesky_s3_same_region_rg256k_8m.parquet",
+            "footer_bytes": 105322,
+            "footer_kib": 102.85,
+            "max_rows_per_rg": 262144,
+            "min_rows_per_rg": 135680,
+            "num_columns": 18,
+            "num_row_groups": 31,
+            "num_rows": 8000000,
+            "partition": "s3_same_region_rg256k_8m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 19.1,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 1779359166,
+            "file_mib": 1696.93,
+            "filename": "bluesky_s3_same_region_rg64k_16m.parquet",
+            "footer_bytes": 800693,
+            "footer_kib": 781.93,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 9216,
+            "num_columns": 18,
+            "num_row_groups": 245,
+            "num_rows": 16000000,
+            "partition": "s3_same_region_rg64k_16m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 18.02,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 110833058,
+            "file_mib": 105.7,
+            "filename": "bluesky_s3_same_region_rg64k_1m.parquet",
+            "footer_bytes": 53929,
+            "footer_kib": 52.67,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 16960,
+            "num_columns": 18,
+            "num_row_groups": 16,
+            "num_rows": 1000000,
+            "partition": "s3_same_region_rg64k_1m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 18.76,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 446255076,
+            "file_mib": 425.58,
+            "filename": "bluesky_s3_same_region_rg64k_4m.parquet",
+            "footer_bytes": 204214,
+            "footer_kib": 199.43,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 2304,
+            "num_columns": 18,
+            "num_row_groups": 62,
+            "num_rows": 4000000,
+            "partition": "s3_same_region_rg64k_4m",
+            "table": "bluesky"
+        },
+        {
+            "avg_rg_uncomp_mb": 19.02,
+            "column_names": [
+                "data"
+            ],
+            "file_bytes": 891993242,
+            "file_mib": 850.67,
+            "filename": "bluesky_s3_same_region_rg64k_8m.parquet",
+            "footer_bytes": 403087,
+            "footer_kib": 393.64,
+            "max_rows_per_rg": 65536,
+            "min_rows_per_rg": 4608,
+            "num_columns": 18,
+            "num_row_groups": 123,
+            "num_rows": 8000000,
+            "partition": "s3_same_region_rg64k_8m",
+            "table": "bluesky"
+        }
+    ]
+}

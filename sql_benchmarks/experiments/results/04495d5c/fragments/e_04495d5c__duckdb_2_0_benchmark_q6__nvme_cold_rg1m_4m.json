@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:41:05.783224",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "f83ecdbb-92db-4ccf-bff7-81db5e781478",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q6",
+    "partition": "nvme_cold_rg1m_4m"
+  },
+  "metrics": {
+    "duration_seconds": 9.940958113000306,
+    "duration_mean": 9.928350135667037,
+    "duration_p95": 9.980701101400701,
+    "duration_iqr": 0.06307084200034296,
+    "durations_raw": [
+      9.985116989000744,
+      9.858975305000058,
+      9.940958113000306
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.032833892000780907,
+    "peak_rss_bytes": 702304256,
+    "init_seconds": 0.011101050000434043,
+    "row_count": 10,
+    "result_hash": "395c76ae7ad9e08e",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      702304256,
+      703815680,
+      698122240
+    ],
+    "init_seconds_raw": [
+      0.011113156000646995,
+      0.011101050000434043,
+      0.010932613000477431
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 10,
+      "result_hash": "395c76ae7ad9e08e"
+    },
+    "explain_file": "explain/duckdb_2_0__q6__nvme_cold_rg1m_4m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 16.16416,
+        "ratios_raw": [
+          16.235963,
+          16.109437,
+          16.16416
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "4m"
+  }
+}

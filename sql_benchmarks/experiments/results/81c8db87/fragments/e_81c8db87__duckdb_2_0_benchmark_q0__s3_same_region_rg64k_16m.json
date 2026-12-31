@@ -1,0 +1,106 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T03:22:00.642211",
+    "experiment_id": "81c8db87",
+    "dagster_run_id": "a6b68d1a-52c1-41d6-af8d-bcb86ab8b4e2",
+    "engine": "duckdb_2_0",
+    "asset": "e_81c8db87__duckdb_2_0_benchmark_q0",
+    "partition": "s3_same_region_rg64k_16m"
+  },
+  "metrics": {
+    "duration_seconds": 0.13548491899928194,
+    "duration_mean": 0.13528179699884882,
+    "duration_p95": 0.13666346539721416,
+    "duration_iqr": 0.0016141789983521448,
+    "durations_raw": [
+      0.13356605700028013,
+      0.13679441499698441,
+      0.13548491899928194
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.1457949780015042,
+    "peak_rss_bytes": 116736000,
+    "init_seconds": 0.22152671300136717,
+    "row_count": 1,
+    "result_hash": "741fea70e24108bf",
+    "duckdb_version": "2.0.0",
+    "storage_mode": "s3",
+    "s3_bucket": "sbd-study-a-202612302103-51328911",
+    "s3_region": "us-east-1",
+    "s3_head_rtt_ms": 10.81,
+    "peak_rss_raw": [
+      116736000,
+      116760576,
+      116707328
+    ],
+    "init_seconds_raw": [
+      0.21912980799970683,
+      0.22152671300136717,
+      0.2240439460001653
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      1,
+      0
+    ],
+    "execution_schedule": [
+      [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      [
+        "lance",
+        "duckdb_2_0",
+        "datafusion"
+      ],
+      [
+        "duckdb_2_0",
+        "lance",
+        "datafusion"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_and_value",
+      "engines_checked": [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      "row_count": 1,
+      "result_hash": "741fea70e24108bf"
+    },
+    "explain_file": "explain/duckdb_2_0__q0__s3_same_region_rg64k_16m.txt",
+    "paired_vs": {
+      "datafusion": {
+        "n_pairs": 3,
+        "median_ratio": 4.60696,
+        "ratios_raw": [
+          4.60696,
+          4.609281,
+          4.228511
+        ],
+        "ci95_rel_half_width": null
+      },
+      "lance": {
+        "n_pairs": 3,
+        "median_ratio": 5.018027,
+        "ratios_raw": [
+          4.703185,
+          5.018027,
+          5.111918
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "s3",
+    "row_group": "rg64k",
+    "scale": "16m"
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "rows": 8000000,
+  "profile_backend": "pyarrow_footer_metadata",
+  "num_columns": 105,
+  "row_groups": 31,
+  "file_size_bytes": 881307656,
+  "parquet_footer_bytes": 432550,
+  "columns": {
+    "WatchID": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "JavaEnable": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "Title": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "GoodEvent": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "EventTime": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "EventDate": {
+      "dtype": "uint16",
+      "metadata": {}
+    },
+    "CounterID": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "ClientIP": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "RegionID": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "UserID": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "CounterClass": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "OS": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "UserAgent": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "URL": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "Referer": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "IsRefresh": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "RefererCategoryID": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "RefererRegionID": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "URLCategoryID": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "URLRegionID": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "ResolutionWidth": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "ResolutionHeight": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "ResolutionDepth": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "FlashMajor": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "FlashMinor": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "FlashMinor2": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "NetMajor": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "NetMinor": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "UserAgentMajor": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "UserAgentMinor": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "CookieEnable": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "JavascriptEnable": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "IsMobile": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "MobilePhone": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "MobilePhoneModel": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "Params": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "IPNetworkID": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "TraficSourceID": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "SearchEngineID": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "SearchPhrase": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "AdvEngineID": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "IsArtifical": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "WindowClientWidth": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "WindowClientHeight": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "ClientTimeZone": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "ClientEventTime": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "SilverlightVersion1": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "SilverlightVersion2": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "SilverlightVersion3": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "SilverlightVersion4": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "PageCharset": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "CodeVersion": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "IsLink": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "IsDownload": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "IsNotBounce": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "FUniqID": {
+      "dtype": "int64",
+      "metadata": {}
+    },
+    "OriginalURL": {
+      "dtype": "string",
+      "metadata": {}
+    },
+    "HID": {
+      "dtype": "int32",
+      "metadata": {}
+    },
+    "IsOldCounter": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "IsEvent": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "IsParameter": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "DontCountHits": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "WithHash": {
+      "dtype": "int16",
+      "metadata": {}
+    },
+    "HitColor": {
+      "dtype": "string",
+      "metadata": {}
+    }
+  }
+}

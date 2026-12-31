@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T00:03:01.225121",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "73819dfd-2fd3-4dea-8453-d20fc5887651",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q5",
+    "partition": "nvme_cold_rg256k_1m"
+  },
+  "metrics": {
+    "duration_seconds": 2.576377909999792,
+    "duration_mean": 2.598579969333514,
+    "duration_p95": 2.63903449340105,
+    "duration_iqr": 0.03631533700081491,
+    "durations_raw": [
+      2.57336566199956,
+      2.576377909999792,
+      2.6459963360011898
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.03279942200060759,
+    "peak_rss_bytes": 344104960,
+    "init_seconds": 0.010923339999862947,
+    "row_count": 3,
+    "result_hash": "323496e0a390d3ec",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      338280448,
+      344104960,
+      346677248
+    ],
+    "init_seconds_raw": [
+      0.010962157999529154,
+      0.010831285999302054,
+      0.010923339999862947
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 3,
+      "result_hash": "323496e0a390d3ec"
+    },
+    "explain_file": "explain/duckdb_2_0__q5__nvme_cold_rg256k_1m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 13.280299,
+        "ratios_raw": [
+          12.802814,
+          13.280299,
+          13.709826
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg256k",
+    "scale": "1m"
+  }
+}

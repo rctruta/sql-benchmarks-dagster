@@ -6,20 +6,20 @@ This kit reproduces the sealed AWS EC2 (`c7gd.2xlarge`, `us-east-1`) capsules pu
 
 | Tier | What It Verifies | Where It Runs | Wall-Clock Time | Cost |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1 — Audit & Seal Verification** | SHA-256 `integrity.seal`, raw CSVs, SQL queries, physical Parquet metadata, `EXPLAIN ANALYZE` plans | Any laptop (`uvx sqlbenchdag verify c928f745`) | ~10 seconds | `$0.00` |
-| **Tier 2 — Full Cloud Re-Execution** | Downloads real Bluesky / ClickBench Parquet files, builds all 12+ layouts, runs cold NVMe (`drop_caches`) + same-region S3 ABBA matrices | AWS EC2 `c7gd.2xlarge` (`us-east-1`) | See budget below | ~$0.60–$1.20 on-demand (`$0.00` recurring after teardown) |
+| **Tier 1 — Audit & Seal Verification** | SHA-256 `integrity.seal`, raw CSVs, SQL queries, physical Parquet metadata, `EXPLAIN ANALYZE` plans | Any laptop (`uvx sqlbenchdag verify 04495d5c`) | ~10 seconds | `$0.00` |
+| **Tier 2 — Full Cloud Re-Execution** | Downloads real Bluesky / ClickBench Parquet files, builds all 12+ layouts, runs cold NVMe (`drop_caches`) + same-region S3 ABBA matrices | AWS EC2 `c7gd.2xlarge` (`us-east-1`) | See budget below | ~$0.41–$1.09 on-demand (`$0.00` recurring after teardown) |
 
-## Realistic Time & Dollar Budget (`c7gd.2xlarge` @ ~$0.34/hr in `us-east-1`)
+## Realistic Time & Dollar Budget (`c7gd.2xlarge` @ ~$0.36/hr in `us-east-1`)
 
 AWS dollar spend is small, **wall-clock time is the real budget** — especially on a first run:
 
 | Phase | First-Time Run | Repeat Run (Role & Key Exist) | AWS Spend |
 | :--- | :--- | :--- | :--- |
 | IAM Role + Security Group + SSH Key setup | ~20–30 min | ~2 min | `$0.00` |
-| `01_bootstrap.sh` (NVMe mount + Rust `dfv` release compile + 3 Python venvs) | ~12–15 min | ~12–15 min | ~$0.09 |
-| **Study A (`c928f745`)** — 1M–16M Bluesky build + pilot + 576 cold runs | ~75 min | ~75 min | ~$0.43 |
-| **Study B (`47cc581c`)** — 1M–16M ClickBench build + pilot + 1,120 cold runs | ~25 min | ~25 min | ~$0.15 |
-| Pull tarballs (`<250 KiB`) + `04_teardown.sh` | ~1 min | ~1 min | `$0.00` recurring |
+| `01_bootstrap.sh` (NVMe mount + Rust `dfv` release compile) | ~12–15 min | ~12–15 min | ~$0.09 |
+| **Study A (`04495d5c`)** — 1M–16M Bluesky (all 7 queries, 1,008 cold runs + 336 `EXPLAIN ANALYZE`) | ~180 min | ~180 min | ~$1.09 |
+| **Study B (`81c8db87`)** — 1M–16M ClickBench (8 regimes, 1,728 cold runs + 576 `EXPLAIN ANALYZE`) | ~68 min | ~68 min | ~$0.41 |
+| Pull sealed capsule + teardown (`--teardown` + `off`) | ~1 min | ~1 min | `$0.00` recurring |
 
 ---
 
@@ -30,9 +30,9 @@ Always state which physical regime a number belongs to — latencies are not int
 | # | Regime | OS Page Cache | Transport | Representative RTT | Role in `sqlbenchdag` |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | **1** | Local Disk (Warm) | Warm (RAM) | NVMe / SSD | `0 ms` | CPU & memory-bandwidth ceiling |
-| **2** | Local NVMe (True Cold) | Evicted (`drop_caches=3`) | Direct NVMe PCIe | `<0.2 ms` | Clean disk I/O baseline (`c928f745`, `47cc581c`) |
+| **2** | Local NVMe (True Cold) | Evicted (`drop_caches=3`) | Direct NVMe PCIe | `<0.2 ms` | Clean disk I/O baseline (`04495d5c`, `81c8db87`) |
 | **3** | Loopback RTT Proxy | Local HTTP server | `127.0.0.1` synthetic delay | Configurable | Offline CI HTTP request-count profiler only |
-| **4** | **Same-Region Cloud S3** | None (fresh process) | EC2 → S3 HTTPS (`us-east-1`) | **`8–10 ms`** | Production lakehouse baseline (`c928f745`, `47cc581c`) |
+| **4** | **Same-Region Cloud S3** | None (fresh process) | EC2 → S3 HTTPS (`us-east-1`) | **`8–10 ms`** | Production lakehouse baseline (`04495d5c`, `81c8db87`) |
 | **5** | Cross-WAN S3 | None (fresh process) | Laptop → S3 over internet | `35–60 ms` | Edge / analyst laptop latency |
 
 ---
@@ -79,5 +79,3 @@ bash cloud/ec2/run_remote.sh run sql_benchmarks/experiments/queue/<your_study>.y
 # Terminate the EC2 instance immediately ($0.00 recurring)
 bash cloud/ec2/run_remote.sh off
 ```
-
-> **Note:** Legacy standalone scripts (`reproduce_study_a.py`, `reproduce_study_b.py`) remain archived in `cloud/ec2/` strictly to audit historical capsules `c928f745` and `47cc581c`. All new runs execute natively via `sqlbenchdag run`.

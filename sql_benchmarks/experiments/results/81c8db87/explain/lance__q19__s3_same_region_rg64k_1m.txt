@@ -1,0 +1,4 @@
+Plan with Metrics:
+ProjectionExec: expr=[UserID@0 as UserID], metrics=[output_rows=0, elapsed_compute=1ns, output_bytes=0.0 B, output_batches=0, expr_0_eval_time=1ns]
+  CooperativeExec, metrics=[]
+    LanceRead: uri=study_b_native/lance/hits_1m.lance/data, projection=[UserID], num_fragments=1, range_before=None, range_after=None, row_id=true, row_addr=false, full_filter=UserID = Int64(435090932899640449), refine_filter=UserID = Int64(435090932899640449), metrics=[output_rows=0, elapsed_compute=84.88ms, output_bytes=0.0 B, output_batches=0, fragments_scanned=1, ranges_scanned=1, rows_scanned=1.00 M, bytes_read=946.3 K, iops=4, requests=3, decode_time=41.74ms, task_wait_time=84.87ms]

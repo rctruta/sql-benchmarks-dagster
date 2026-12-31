@@ -1,0 +1,85 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T23:23:43.239739",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "93bf5785-3096-42aa-b07e-9f2b53b57739",
+    "engine": "dfv",
+    "asset": "e_04495d5c__dfv_benchmark_q3",
+    "partition": "nvme_cold_rg1m_16m"
+  },
+  "metrics": {
+    "duration_seconds": 2.245,
+    "duration_mean": 2.1733333333333333,
+    "duration_p95": 2.5816000000000003,
+    "duration_iqr": 0.4815000000000005,
+    "durations_raw": [
+      1.656,
+      2.245,
+      2.619
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 1424297984,
+    "init_seconds": 0.058,
+    "row_count": 12,
+    "peak_rss_raw": [
+      1424297984,
+      1402163200,
+      1590894592
+    ],
+    "init_seconds_raw": [
+      0.058,
+      0.058,
+      0.059
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      0,
+      1,
+      0
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 12,
+      "result_hash": "016fc4039e5ffa3d"
+    },
+    "explain_file": "explain/dfv__q3__nvme_cold_rg1m_16m.txt",
+    "paired_vs": {
+      "duckdb_2_0": {
+        "n_pairs": 3,
+        "median_ratio": 0.071697,
+        "ratios_raw": [
+          0.053692,
+          0.071697,
+          0.084684
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg1m",
+    "scale": "16m"
+  }
+}

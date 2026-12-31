@@ -1,0 +1,8 @@
+Plan with Metrics:
+ProjectionExec: expr=[count(Int64(1))@0 as count(*)], metrics=[output_rows=1, elapsed_compute=1.46µs, output_bytes=8.0 B, output_batches=1, expr_0_eval_time=230ns]
+  AggregateExec: mode=Final, gby=[], aggr=[count(Int64(1))], metrics=[output_rows=1, elapsed_compute=314.80µs, output_bytes=8.0 B, output_batches=1]
+    CoalescePartitionsExec, metrics=[output_rows=8, elapsed_compute=17.70µs, output_bytes=64.0 B, output_batches=8]
+      AggregateExec: mode=Partial, gby=[], aggr=[count(Int64(1))], metrics=[output_rows=8, elapsed_compute=95.02µs, output_bytes=64.0 B, output_batches=8]
+        RepartitionExec: partitioning=RoundRobinBatch(8), input_partitions=1, metrics=[output_rows=383, elapsed_compute=9.78µs, output_bytes=0.0 B, output_batches=8, spill_count=0, spilled_bytes=0.0 B, spilled_rows=0, fetch_time=625.59ms, repartition_time=1ns, send_time=172.73µs]
+          ProjectionExec: expr=[], metrics=[output_rows=383, elapsed_compute=105.62µs, output_bytes=0.0 B, output_batches=174]
+            LanceRead: uri=mnt/nvme/tmp/sb_resume_81c8db87/data/lance/hits_4m.lance/data, projection=[URL], num_fragments=4, range_before=None, range_after=None, row_id=true, row_addr=false, full_filter=URL LIKE Utf8("%google%"), refine_filter=URL LIKE Utf8("%google%"), metrics=[output_rows=383, elapsed_compute=250.99ms, output_bytes=0.0 B, output_batches=0, fragments_scanned=4, ranges_scanned=4, rows_scanned=4.00 M, bytes_read=344.7 M, iops=81, requests=39, decode_time=2.24s, task_wait_time=250.92ms]

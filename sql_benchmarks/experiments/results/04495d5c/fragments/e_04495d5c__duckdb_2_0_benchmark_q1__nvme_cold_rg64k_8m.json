@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T00:34:39.980231",
+    "experiment_id": "04495d5c",
+    "dagster_run_id": "64a329b3-3e10-4332-b994-7377c4dcaf9b",
+    "engine": "duckdb_2_0",
+    "asset": "e_04495d5c__duckdb_2_0_benchmark_q1",
+    "partition": "nvme_cold_rg64k_8m"
+  },
+  "metrics": {
+    "duration_seconds": 6.478739394999138,
+    "duration_mean": 6.484132762000324,
+    "duration_p95": 6.499203355600548,
+    "duration_iqr": 0.0146476834997884,
+    "durations_raw": [
+      6.478739394999138,
+      6.472181762001128,
+      6.501477129000705
+    ],
+    "replication_factor": 3,
+    "write_seconds": 0.04342964399984339,
+    "peak_rss_bytes": 824098816,
+    "init_seconds": 0.022893298999406397,
+    "row_count": 16,
+    "result_hash": "bd0435522fe8fc1e",
+    "duckdb_version": "2.0.0",
+    "peak_rss_raw": [
+      812933120,
+      830918656,
+      824098816
+    ],
+    "init_seconds_raw": [
+      0.022893298999406397,
+      0.023176030999820796,
+      0.022767760001443094
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      1,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      [
+        "duckdb_2_0",
+        "dfv"
+      ],
+      [
+        "dfv",
+        "duckdb_2_0"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_count",
+      "engines_checked": [
+        "dfv",
+        "duckdb_2_0"
+      ],
+      "row_count": 16,
+      "result_hash": "bd0435522fe8fc1e"
+    },
+    "explain_file": "explain/duckdb_2_0__q1__nvme_cold_rg64k_8m.txt",
+    "paired_vs": {
+      "dfv": {
+        "n_pairs": 3,
+        "median_ratio": 10.107238,
+        "ratios_raw": [
+          10.107238,
+          10.715533,
+          5.789383
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg64k",
+    "scale": "8m"
+  }
+}

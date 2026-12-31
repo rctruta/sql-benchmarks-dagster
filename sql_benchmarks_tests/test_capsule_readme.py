@@ -182,7 +182,7 @@ def test_capsule_readme_is_sealed_inside_integrity_seal(tmp_path: Path) -> None:
 
 def test_cloud_capsules_build_canonical_readme_cards() -> None:
     results_root = Path(__file__).resolve().parent.parent / "sql_benchmarks" / "experiments" / "results"
-    for cid, expected_rows, has_explain in (("c928f745", 144, True), ("47cc581c", 280, False)):
+    for cid, expected_rows, has_explain in (("04495d5c", 336, True), ("81c8db87", 576, True)):
         cdir = results_root / cid
         card = build_capsule_card(cdir)
         assert card.experiment_id == cid

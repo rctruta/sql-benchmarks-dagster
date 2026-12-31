@@ -86,22 +86,22 @@ class TestDropLinuxPageCaches:
 
 
 class TestExplainAnalyzeParser:
-    def test_parses_sealed_c928f745_explain_16m_rg1m_q1(self) -> None:
+    def test_parses_sealed_04495d5c_explain_16m_rg1m_q1(self) -> None:
         explain_path = (
             REPO_ROOT
             / "sql_benchmarks"
             / "experiments"
             / "results"
-            / "c928f745"
+            / "04495d5c"
             / "explain"
-            / "explain_16m_rg1m_q1.txt"
+            / "dfv__q1__s3_same_region_rg1m_16m.txt"
         )
         assert explain_path.exists(), f"Missing sealed explain artifact: {explain_path}"
         metrics = parse_dfv_explain_metrics(explain_path.read_text(encoding="utf-8"))
         assert metrics["found_scan"] is True
         assert metrics["projection"] == ["data"]
-        assert metrics["bytes_scanned_mb"] == 1708.3
-        assert metrics["output_bytes_gb"] == 15.8
+        assert metrics["bytes_scanned_mb"] == 1671.4
+        assert metrics["output_bytes_gb"] == 17.3
         assert metrics["output_rows"] == 16_000_000
         assert metrics["output_rows_skew_pct"] == 1.86
         assert metrics["scan_efficiency_pct"] == 99.93

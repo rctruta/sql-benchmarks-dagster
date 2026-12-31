@@ -1,0 +1,101 @@
+{
+  "meta": {
+    "timestamp": "2026-12-31T02:45:23.863157",
+    "experiment_id": "81c8db87",
+    "dagster_run_id": "86d8fcc0-6f20-4df6-9b19-1848d39dc181",
+    "engine": "lance",
+    "asset": "e_81c8db87__lance_benchmark_q2",
+    "partition": "nvme_cold_rg256k_8m"
+  },
+  "metrics": {
+    "duration_seconds": 0.08197350699992967,
+    "duration_mean": 0.08198167900142532,
+    "duration_p95": 0.08221513360258541,
+    "duration_iqr": 0.0002562160007073544,
+    "durations_raw": [
+      0.0822419810028805,
+      0.08197350699992967,
+      0.08172954900146578
+    ],
+    "replication_factor": 3,
+    "peak_rss_bytes": 203198464,
+    "init_seconds": 0.04453465199912898,
+    "row_count": 1,
+    "result_hash": "1353dc354ebf6b14",
+    "pylance_version": "15.0.0",
+    "peak_rss_raw": [
+      203071488,
+      203198464,
+      203251712
+    ],
+    "init_seconds_raw": [
+      0.04453465199912898,
+      0.04631050299940398,
+      0.043428299999504816
+    ],
+    "interleaved": true,
+    "interleave_strategy": "abba",
+    "round_positions": [
+      2,
+      0,
+      1
+    ],
+    "execution_schedule": [
+      [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      [
+        "lance",
+        "duckdb_2_0",
+        "datafusion"
+      ],
+      [
+        "duckdb_2_0",
+        "lance",
+        "datafusion"
+      ]
+    ],
+    "cache_mode": "cold_os",
+    "parity": {
+      "status": "PASSED",
+      "mode": "row_and_value",
+      "engines_checked": [
+        "datafusion",
+        "duckdb_2_0",
+        "lance"
+      ],
+      "row_count": 1,
+      "result_hash": "1353dc354ebf6b14"
+    },
+    "explain_file": "explain/lance__q2__nvme_cold_rg256k_8m.txt",
+    "paired_vs": {
+      "datafusion": {
+        "n_pairs": 3,
+        "median_ratio": 2.317284,
+        "ratios_raw": [
+          2.345766,
+          2.268028,
+          2.317284
+        ],
+        "ci95_rel_half_width": null
+      },
+      "duckdb_2_0": {
+        "n_pairs": 3,
+        "median_ratio": 2.547583,
+        "ratios_raw": [
+          2.571837,
+          2.539335,
+          2.547583
+        ],
+        "ci95_rel_half_width": null
+      }
+    }
+  },
+  "parameters": {
+    "object_store.mode": "local",
+    "row_group": "rg256k",
+    "scale": "8m"
+  }
+}
