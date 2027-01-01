@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
@@ -64,7 +64,7 @@ jobs:
           uv run pytest sql_benchmarks_tests/ -v
 
   security:  # central reusable gates + auto-detected CodeQL (actions, python, js/ts)
-    uses: rctruta/ai-agent-utils/.github/workflows/reusable-security.yml@37845c8cab54875fb48732e8c66611a917bd4648
+    uses: rctruta/ai-agent-utils/.github/workflows/reusable-security.yml@99acbb480577adce98b93ff18bfc383cfce5655b
     permissions:
       actions: read
       contents: read
@@ -75,6 +75,6 @@ jobs:
   publish-badge:  # isolated main-only live versioned badge publisher
     needs: [test, security]
     if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    uses: rctruta/ai-agent-utils/.github/workflows/reusable-publish-badge.yml@37845c8cab54875fb48732e8c66611a917bd4648
+    uses: rctruta/ai-agent-utils/.github/workflows/reusable-publish-badge.yml@99acbb480577adce98b93ff18bfc383cfce5655b
     permissions:
       contents: write
