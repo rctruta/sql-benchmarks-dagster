@@ -14,165 +14,113 @@
 [![Python](https://img.shields.io/pypi/pyversions/sqlbenchdag)](https://pypi.org/project/sqlbenchdag/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-> **A deterministic, Dagster-orchestrated SQL benchmarking laboratory that produces cryptographically sealed, reproducible experiment capsules.**
-> Developed by Ramona C. Truta
+> **A reproducible, content-addressed SQL engine and storage benchmarking laboratory producing tamper-evident, SHA-256 sealed experiment capsules.**
+> **[Interactive Field Manual](https://ramonactruta.com/studies/sqlbenchdag-manual/)** · **[Interactive Capsule Explorer (`benchplot`)](https://ramonactruta.com/studies/explorer/)** · **[All Published Studies](https://ramonactruta.com/studies.html)** · **[Capsule Catalog](docs/experiments.md)**
 
 [![SQL Benchmarks Lab MCP server](https://mcprush.com/badge/sql-benchmarks-lab-mcp/card.svg)](https://mcprush.com/to/sql-benchmarks-lab-mcp?ref=badge)
 
 ---
 
-## The Mission: "Ground Truth" as Code
+## Why `sqlbenchdag` Exists
 
-`sqlbenchdag` turns database performance measurement from ad-hoc scripts into verifiable, content-addressed experiments. Every run produces an immutable **capsule** — verbatim config, exact dialect SQL, hardware/runtime metadata, raw per-replication timings, an auto-generated Pydantic-validated `README.md`, and a canonical cross-OS SHA-256 `integrity.seal`.
+`sqlbenchdag` was built around two questions that ad-hoc benchmark scripts routinely ignore:
 
-**Scope:** supports **seeded synthetic generators** (`declarative_gen`), **canonical TPC-H** (`dbgen`), and **zero-copy real-data Parquet ingestion** (`passthrough_parquet_loader`, O(1) PyArrow footer + hardlink) for open-format benchmarks such as Bluesky Parquet Variant. See the [FAQ](FAQ.md) and [docs/README.md](docs/README.md) for methodology details.
+1. **How can you trust benchmark numbers you cannot verify?** Every experiment compiles to an immutable **12-file sealed capsule** addressed by an 8-character SHA-256 fingerprint over its canonicalized YAML config, normalized SQL, and AST-normalized measurement Python. Every capsule ships raw per-replication timings (`raw_runs.csv`), aggregated medians/IQRs, verbatim `EXPLAIN ANALYZE` plans, physical layout audits, `cube.json`, a Pydantic-validated `README.md`, and a canonical cross-OS SHA-256 `integrity.seal` verifiable offline with zero repo clone (`uvx sqlbenchdag verify <id>`).
+2. **What if you need to sweep interacting settings at once — not one global setting for every query?** Real engine and storage cliffs live at intersections (`scale × row_group × codec × shredding × storage_regime × engine`). Declarative YAML contracts expand into full **Cartesian parameter matrices** executed with cold-cache isolation, mirrored ABBA interleaving, cross-engine SHA-256 result parity, and Linux `VmHWM` peak RSS.
+
+See the **[Interactive Field Manual (v0.4.0)](https://ramonactruta.com/studies/sqlbenchdag-manual/)**, [FAQ](FAQ.md), and [docs/README.md](docs/README.md) for the full contract and trust chain.
 
 ---
 
-## Architecture
+## Architecture: Contract-to-Page Pipeline
 
 ```mermaid
 flowchart TD
-    CFG["Experiment YAML<br/>(dataset, engines, matrix)"] --> HASH["Semantic Hasher<br/>AST Python + normalized SQL + YAML<br/>-> 8-char Experiment ID"]
-    HASH --> DAG["Dagster Matrix Partitioner<br/>Cartesian product of dimensions"]
+    CFG["01 · Declarative YAML Contract<br/>(dataset, layout_assertions, engines, Cartesian matrix)"] --> HASH["02 · Content-Addressed Identity<br/>SHA-256(YAML excl. meta + norm SQL + AST .py) → 8-hex ID"]
+    HASH --> DAG["03 · Dagster Matrix Engine<br/>Isolated uv workers / subprocesses / Docker<br/>Local NVMe (drop_caches=3) & live AWS S3 · Mirrored ABBA"]
 
-    subgraph DATA["Data Ingestion (O(1) or Seeded)"]
-        SYN["Seeded Synthetic / TPC-H<br/>(declarative_gen / dbgen)"]
-        PQ["Zero-Copy Parquet Passthrough<br/>(PyArrow footer + os.link)"]
-    end
+    DAG --> GATES["04 · Fail-Closed Metrology Gates<br/>Host Quietness · Layout Audit · Cross-Engine SHA-256 Parity<br/>Pilot Anomaly Detector (--pilot) · Verbatim EXPLAIN ANALYZE"]
 
-    DAG --> DATA
-    DATA --> ENG
+    GATES --> SEAL["05 · Tamper-Evident Sealed Capsule (12 canonical files)<br/>CSV · raw_runs.csv · explain/ · fragments/ · metadata · cube.json<br/>Pydantic README.md · canonical SHA-256 integrity.seal (+ OTS)"]
 
-    subgraph ENG["Isolated Engine Workers (Process / Container Reset per Run)"]
-        DUCK["DuckDB<br/>(1.5.3 / 2.0.0 isolated uv workers)"]
-        DFV["DataFusion Variant<br/>(dfv CLI, query-only Elapsed)"]
-        PG["PostgreSQL / Quack /<br/>TypeDB / Actian"]
-    end
-
-    ENG --> SEAL["Capsule Finalizer & Sealer<br/>Pydantic README.md + CSV + raw JSON fragments<br/>+ canonical SHA-256 integrity.seal"]
-
-    SEAL --> CLI["CLI Verify, Plot & Host Check<br/>sqlbench verify / plot / host-check (uvx)"]
-    SEAL --> API["FastAPI REST Surface<br/>/v1/catalog, /v1/results, /v1/host/quietness"]
-    API --> MCP["Standalone MCP Server<br/>sqlbench-mcp (16 tools, in-process ASGI)"]
+    SEAL --> CLI["Offline CLI (uvx sqlbenchdag)<br/>verify · plot · export-cube · host-check"]
+    SEAL --> BP["benchplot Web Component<br/>Interactive slicing, permalinks & SVG/CSV export"]
+    SEAL --> MCP["Standalone FastMCP Server (sqlbench-mcp)<br/>16 tools (15 in-process ASGI read + 1 live-API submit)"]
 ```
 
 ---
 
 ## Key Capabilities
 
-1. **Content-Addressed Semantic Hashing (`Experiment ID`):** An 8-character SHA-256 fingerprint over the parsed YAML config, comment/whitespace-normalized SQL, and AST-normalized Python harness (`assets/`, `resources/`, `plugins/`). Formatting edits keep the same ID; any logic change yields a new ID.
-2. **Engine-Level Cache Isolation & Timing Parity:**
-   - **PostgreSQL / TypeDB:** Docker SDK container restarts clear shared buffers between queries.
-   - **Versioned DuckDB (`duckdb_1_5`, `duckdb_2_0`):** Fresh isolated `uv` worker subprocess per iteration (`duckdb_worker.py`); `external_parquet: true` registers a zero-copy `read_parquet` `VIEW` for apples-to-apples external Parquet scans, while `external_parquet: false` tests native `.duckdb` storage.
-   - **DataFusion Variant (`dfv`):** Fresh `dfv` subprocess per iteration parsing DataFusion's internal query-only `Elapsed` timer (matching `duckdb_worker.py` 1:1) and recording exact `output_bytes` on `COPY` write benchmarks.
-   - *OS page-cache note:* On macOS, OS page-cache eviction is not guaranteed; DuckDB and `dfv` enforce an explicit `cold=False` contract (and optional `fsync_output=True` durability checks) rather than claiming unverified OS-cold runs.
-3. **Self-Documenting, Tamper-Evident Capsules:** Every finalized capsule writes a frozen Pydantic-validated `README.md` (`extra="forbid"`) and seals every file under a canonical cross-OS SHA-256 digest (`integrity.seal`).
-4. **Standalone MCP Server & REST API:** `sqlbench-mcp` mounts the FastAPI read surface in-process over ASGI (zero background server required), exposing 16 agent tools including `check_host_quietness` (pre-flight CPU/load/RAM check), `list_published_capsules` (sorted newest-first with `suite`/`engine`/`tier`/`tracked_only` filters), `verify_capsule`, `get_capsule_readme`, `analyze_experiment`, `compare_experiments`, and read-only inline `plot_capsule` (returns in-memory PNG `ImageContent`). See [AGENTS.md](AGENTS.md).
-5. **Pre-Flight Host Quietness Gate:** Before running `tier: verified` experiments, the coordinator and `/v1/experiments` sample host CPU%, 1-min load per logical core, and available RAM (`sqlbench host-check` / `GET /v1/host/quietness` / MCP `check_host_quietness`). Busy hosts block `verified` runs (HTTP `503` / `[BLOCKED]` with actionable remediation) unless explicitly overridden (`--allow-busy-host` / `allow_busy_host=True` / `SB_ALLOW_BUSY_HOST=1`), and every run stamps its pre-flight reading and override flag into `metadata_<id>.json`.
+- **Content-Addressed Semantic Hashing (`Experiment ID`):** An 8-hex SHA-256 digest over canonicalized YAML (excluding `meta` prose), normalized `.sql`, and AST-normalized measurement Python (`sql_benchmarks/`, excluding `api/` and `experiments/`). Shuffling matrix order or editing prose keeps the same ID; changing logic, SQL, or replication mints a new ID automatically.
+- **Pluggable 4-Method Engine Contract (`IBenchmarkEngine`):** All **14 registered engine resources** (`datafusion`, `dfv`, `duckdb`, `duckdb_1_5`, `duckdb_2_0`, `lance`, `postgres`, `postgres_transport`, `quack`, `quack_pushdown`, `quack_arrow`, `quack_adbc`, `malloy`, `typedb`) implement one 4-method Protocol (`get_engine_name`, `clear_cache`, `bulk_load`, `run_query`) and inherit the identical cold ABBA, S3, parity, `EXPLAIN`, and sealing pipeline.
+- **True Cold Isolation on Local NVMe & Live AWS S3:** Isolated `uv` workers, fresh Rust subprocesses (`dfv`), or Docker containers; Linux `cache_mode: cold_os` (`drop_caches=3`) + mirrored ABBA ordering; symmetric `init_seconds` vs. query `duration_seconds` separation; Linux `VmHWM` peak RSS; streaming Lance v2.2 builds (`lance_shared_dims`); and single-terminal EC2 orchestration in [`cloud/ec2/`](cloud/ec2/README.md).
+- **5 Fail-Closed Metrology & Verification Gates:**
+  1. **Pre-Flight Host Quietness Gate** (`host-check` / MCP `check_host_quietness`): blocks `tier: verified` runs when `CPU > 25%`, `load > 0.75/core`, or free `RAM < 2.0 GB` unless explicitly overridden (permanently disclosed in `metadata_<id>.json`).
+  2. **Physical Layout Assertions:** validates row counts, row-group counts, and Parquet footer sizes before timing.
+  3. **Cross-Engine Result Parity (`parity: row_and_value` / `row_count`):** type-normalizes, sorts, and SHA-256 hashes output rows across engines; raises on any mismatch (`0` mismatches across 1,728 runs in `81c8db87`).
+  4. **Pilot Anomaly Detector (`--pilot`):** runs boundary slices first and flags `UV_CACHE_DIR` off-NVMe paging, Parquet stub RG fragmentation, `> 150 ms` local `COUNT(*)` floors, and asymmetric `init_seconds` before committing cloud compute.
+  5. **Zero-Clone SHA-256 Verification (`uvx sqlbenchdag verify <id>`):** verifies canonical cross-OS `integrity.seal` digests (and optional Bitcoin OpenTimestamps proofs) directly from GitHub archives with strict size and path-traversal caps.
+- **Companion Visualization (`benchplot`) & 16-Tool FastMCP Server:** Every sealed capsule exports a typed `cube.json` rendered by [`benchplot`](https://github.com/rctruta/benchplot) (`pip install benchplot`) in the [Interactive Capsule Explorer](https://ramonactruta.com/studies/explorer/). `sqlbench-mcp` serves 15 read/verify/compare/plot tools in-process over ASGI (zero daemon required) plus `submit_experiment` against a live REST API. See [AGENTS.md](AGENTS.md).
 
 ---
 
-## Usage & Technical Setup
+## Published Empirical Studies & Field Manual
 
-### Prerequisites
-- **[uv](https://docs.astral.sh/uv/)** (Python environment & tool runner; provisions Python 3.11+ automatically)
-- **Python 3.11–3.13**
-- **Docker** (only needed for containerized engines such as PostgreSQL and TypeDB — *not* required for DuckDB or `dfv`)
-- **DataFusion Variant (`dfv`) binary** *(optional, for `variant_write` / `variant_read` suites)*: build `dfv` in release mode from `datafusion-contrib/datafusion-variant` and export `DFV_BIN=/path/to/dfv` (or put `dfv` on `PATH`).
+All **23 published, SHA-256 sealed capsules** are indexed automatically in **[docs/experiments.md](docs/experiments.md)** and explorable interactively in the **[Capsule Explorer](https://ramonactruta.com/studies/explorer/)**.
 
-### 1. Zero-Install Verification, Plotting & MCP (via `uvx` / PyPI)
+| # | Study / Manual | Scope & Storage Regime | Sealed Capsule(s) | Headline Verified Finding |
+| :--- | :--- | :--- | :--- | :--- |
+| **Manual 02** | **[sqlbenchdag Interactive Field Manual (v0.4.0)](https://ramonactruta.com/studies/sqlbenchdag-manual/)** | Architecture, 6 fail-closed gates, 14 engines, 16 MCP tools | Live reference artifacts | End-to-end contract-to-page pipeline, YAML & `IBenchmarkEngine` contracts, and zero-clone verification (`31.8–46.0 ms`). |
+| **Study 04** | **[ClickBench 16M (105 Cols): Parquet Row Groups vs. Lance v2.2](https://ramonactruta.com/studies/clickbench-parquet-vs-lance/)** | AWS EC2 `c7gd.2xlarge` · Cold NVMe vs. Same-Region S3 (`8.68 ms` RTT) · 1,728 runs · 576 `EXPLAIN` plans · 0 parity mismatches | [`81c8db87`](sql_benchmarks/experiments/results/81c8db87/) | S3 exposes a **4.2×–8.5×** small-RG (`rg64k`) penalty in DataFusion 56 invisible on NVMe; DuckDB 2.0 pays a **9.5× NVMe / 5.5× S3** pure Thrift-footer tax on `Q0 COUNT(*)`; tuned DataFusion `rg1m` beats Lance v2.2 on **6/7** narrow queries at half disk size (`1,482` vs `2,837 MiB`); DuckDB 2.0 leads all 8 S3 regimes including **5.0×–10.2×** on 105-col `Q23 SELECT *`. |
+| **Study 03** | **[Bluesky 16M Parquet Variant Scaling (All 7 Queries)](https://ramonactruta.com/studies/bluesky-row-group-scaling/)** | AWS EC2 `c7gd.2xlarge` · Cold NVMe vs. Same-Region S3 (`8.92 ms` RTT) · 1,008 runs · 336 `EXPLAIN` plans · 0 DNFs | [`04495d5c`](sql_benchmarks/experiments/results/04495d5c/) | Confirms Andrew Lamb's row-group parallelism prediction: `rg1m` suffers a **4.6×–5.5×** single-partition cliff at 1M S3 and **flips into the winner** at 8M–16M S3. Captures the 16M before-baseline for `datafusion-variant#204`: without leaf projection pushdown yet, all 7 queries scan **99.93%** of `1.63 GiB` (`Q6` & `Q7` tie at `3.46 s`). `dfv` beats DuckDB 2.0 **4.3×–10.6×** on S3 while DuckDB pays `+1.65–1.92 GB` `httpfs` S3 Peak RSS. |
+| **Study 02** | **[Parquet Variant Cross-Engine Evaluation (1M Bluesky)](https://ramonactruta.com/studies/parquet-variant/)** | Local NVMe · Shredding × Codec × RG × Native `.duckdb` control | [`014fb8f6`](sql_benchmarks/experiments/results/014fb8f6/) · [`75e5b5b8`](sql_benchmarks/experiments/results/75e5b5b8/) · [`5dd448c0`](sql_benchmarks/experiments/results/5dd448c0/) · [`7c48de15`](sql_benchmarks/experiments/results/7c48de15/) · [`d60c474a`](sql_benchmarks/experiments/results/d60c474a/) · [`02c9a581`](sql_benchmarks/experiments/results/02c9a581/) | `dfv` gains **2.2×–4.1×** from Parquet Variant shredding (`0×` on DuckDB 2.0 external Parquet); native `.duckdb` runs Q1/Q3–Q6 in 14–39 ms but hits a **180×–450×** `COUNT(DISTINCT)` cliff on Q2/Q7. Accompanied merged upstream PR [`datafusion-variant#226`](https://github.com/datafusion-contrib/datafusion-variant/pull/226). |
+| **Study 01** | **[DuckDB Quack Client-Server Protocol vs. PostgreSQL](https://ramonactruta.com/studies/quack-protocol/)** | Local NVMe · Attach vs. Pushdown × Scale × Threads × Selectivity (Bitcoin OTS) | [`902d1277`](sql_benchmarks/experiments/results/902d1277/) · [`b8e2bfaf`](sql_benchmarks/experiments/results/b8e2bfaf/) · [`25b0e134`](sql_benchmarks/experiments/results/25b0e134/) · [`461beee8`](sql_benchmarks/experiments/results/461beee8/) | Attach-mode overhead grows **2.6× → 9.5×** with scan size; pushdown holds flat at **~2×** (server thread cap, not wire cost) and beats PostgreSQL by up to **13.2×**. |
+
+---
+
+## Quickstart & CLI
+
+### 1. Zero-Install Verification, Plotting, Cube Export & MCP (via `uvx` / PyPI)
 
 ```bash
-# Verify any published capsule directly from GitHub (no repo clone or venv):
-uvx sqlbenchdag verify 75e5b5b8
+# Verify any published capsule directly from GitHub (no repo clone or venv)
+uvx sqlbenchdag verify 81c8db87
+uvx sqlbenchdag verify 04495d5c
 
-# Generate a publication-grade figure from any published or local capsule:
-uvx sqlbenchdag plot c6fdb60a -o ./figures/
-uvx sqlbenchdag plot --compare 014fb8f6 75e5b5b8 --partition snappy_rg64k_sparse -o ./figures/
+# Generate a publication PNG chart or export a benchplot cube.json
+uvx sqlbenchdag plot 81c8db87 -o ./figures/
+uvx sqlbenchdag export-cube 81c8db87 -o cube.json
 
-# Run the standalone MCP server over stdio (used by .mcp.json / MCP Registry):
+# Check host CPU / load / RAM quietness before running a verified matrix
+uvx sqlbenchdag host-check
+
+# Serve all 16 FastMCP tools over stdio (15 read tools run in-process ASGI)
 uvx sqlbench-mcp
 
-# Or install the CLI into an existing environment:
+# Or install into an existing Python 3.11–3.13 environment
 pip install sqlbenchdag
-# Optional alpha ADBC Quack driver (only for quack_adbc transport capsules):
-uv pip install --prerelease=allow 'sqlbenchdag[quack-adbc]'
 ```
 
-### 2. Full Laboratory Setup (From Source)
-
-Clone the repository to access all **19 published capsules** (`sql_benchmarks/experiments/results/`), all **18 scenario suites**, and the Dagster execution harness:
+### 2. Run & Reproduce Experiments From Source
 
 ```bash
 git clone https://github.com/rctruta/sql-benchmarks-dagster.git
 cd sql-benchmarks-dagster
 chmod +x setup.sh && ./setup.sh
 source .venv/bin/activate
+
+# Fast local quickstart (DuckDB only, no Docker required)
+sqlbenchdag run sql_benchmarks/experiments/queue/quickstart.yaml --headless
+
+# Run a boundary pilot first (runs detect_pilot_anomalies before committing full compute)
+sqlbenchdag run sql_benchmarks/experiments/queue/study_b_ec2.yaml --headless --pilot
+
+# Single-terminal AWS EC2 cold NVMe + same-region S3 workflow (see cloud/ec2/README.md)
+bash cloud/ec2/run_remote.sh set-host <EC2_PUBLIC_IP>
+bash cloud/ec2/run_remote.sh s4-pilot
+bash cloud/ec2/run_remote.sh s4-full
 ```
-
-### 3. Running & Reproducing Experiments
-
-```bash
-# Quickstart: DuckDB only, no Docker required (~seconds)
-./run.sh sql_benchmarks/experiments/queue/quickstart.yaml --auto
-
-# Run a specific experiment config
-./run.sh sql_benchmarks/experiments/queue/quack_execution_modes.yaml --auto
-
-# Reproduce any published capsule verbatim from its archived config
-./run.sh sql_benchmarks/experiments/results/014fb8f6/experiment_config.yaml --auto
-
-# Verify a capsule by ID inside the checkout
-sqlbench verify 014fb8f6
-
-# DataFusion Variant suites (set DFV_BIN + input Parquet path/dir)
-export DFV_BIN=/path/to/datafusion-variant/target/release/dfv
-export DFV_VARIANT_INPUT=/path/to/file_0001.parquet
-export DFV_VARIANT_DIR="$PWD/data/dfv_outputs"
-./run.sh sql_benchmarks/experiments/queue/variant_write_matrix.yaml --auto
-```
-
-### 4. Starting the REST API or Local MCP Server
-
-```bash
-# Local standalone MCP server (no REST server needed for read/verify/compare tools)
-sqlbench-mcp                     # stdio (default)
-sqlbench-mcp --transport http    # Streamable HTTP on 127.0.0.1:8765
-
-# REST API (needed only if submitting new experiments remotely via MCP)
-python serve.py                  # http://127.0.0.1:8000
-```
-
----
-
-## Published Studies
-
-All **19 published, sealed capsules** are indexed automatically in **[docs/experiments.md](docs/experiments.md)**.
-
-### Study 2 — Parquet Variant Cross-Engine Evaluation (Dec 2026)
-
-1M real Bluesky firehose events (`file_0001.parquet`), evaluating Apache Parquet Variant shredding, compression, storage mode, and row-group sizing across DataFusion (`dfv`), DuckDB `1.5.3`, and DuckDB `2.0.0` (`0` DNFs across 1,443 query executions):
-
-| Act | Question | Capsule | Finding |
-| :--- | :--- | :--- | :--- |
-| **I** | What does writing & shredding Variant cost? | [`c6fdb60a`](sql_benchmarks/experiments/results/c6fdb60a/) · [`1776d796`](sql_benchmarks/experiments/results/1776d796/) | Under `zstd(3)`, 7-field `sparse` is **faster and smaller** than 5-field `envelope` (`1.639s` / `107.0 MiB` vs. `1.932s` / `115.0 MiB`, `3.34×` smaller than uncompressed unshredded); NVMe `fsync=true` adds `< 35 ms`. |
-| **II** | Does Parquet shredding speed up external reads? | [`014fb8f6`](sql_benchmarks/experiments/results/014fb8f6/) | `dfv` gains **2.2×–4.1×** from shredding (**20×–42× faster** than `duckdb_2_0` on the exact same Parquet bytes); DuckDB gets `0×` external Parquet shredding benefit, and `2.0.0` regresses `1.3×–2.0×` vs. `1.5.3` on Q2–Q7. |
-| **III** | Is that fair to DuckDB 2.0? (Native `.duckdb` anchor) | [`75e5b5b8`](sql_benchmarks/experiments/results/75e5b5b8/) | In native `.duckdb` auto-shredded storage, DuckDB 2.0 runs Q1/Q3–Q6 in **14–39 ms** (`3×–6×` faster than `dfv`), *except* Q2 (`6.408s`) & Q7 (`4.310s`) hit a **180×–450×** `COUNT(DISTINCT)` CTE pushdown cliff. |
-| **IV** | How does row-group size affect single-file reads? | [`02c9a581`](sql_benchmarks/experiments/results/02c9a581/) · [`d60c474a`](sql_benchmarks/experiments/results/d60c474a/) | Moving `rg64k` → `rg1m` saves only `2.3%` disk (`108.8 → 106.3 MiB`) while degrading read latency **3.1×–4.7×** on `dfv` and **2.2×–3.8×** on `duckdb_2_0` due to 8-core starvation. |
-
-### Study 1 — DuckDB Quack Client-Server Protocol (Jun 2026)
-
-Independent measurement of DuckDB's **Quack** protocol (beta, v1.5.3):
-
-| Act | Question | Config | Capsule | Finding |
-| :--- | :--- | :--- | :--- | :--- |
-| **I** | What does the protocol cost? | [quack_execution_modes.yaml](sql_benchmarks/experiments/queue/quack_execution_modes.yaml) | [`b8e2bfaf`](sql_benchmarks/experiments/results/b8e2bfaf/) | Attach-mode overhead grows with scan size (2.6× → **9.5×** at 10M rows); pushdown stays flat at ~2×. |
-| **II** | Why is pushdown ~2× and not 1×? | [quack_residual_threads.yaml](sql_benchmarks/experiments/queue/quack_residual_threads.yaml) | [`25b0e134`](sql_benchmarks/experiments/results/25b0e134/) | The residual tracks reduced server-side parallelism (~2–4 of 8 threads), not transport. |
-| **III** | Does it generalize to joins? | [tpch_quack_validation.yaml](sql_benchmarks/experiments/queue/tpch_quack_validation.yaml) | [`b198363e`](sql_benchmarks/experiments/results/b198363e/) | On canonical TPC-H Q3, pushdown holds (~1.9×); attach mode **cannot run the join at all** (DNF). |
-| **IV** | Does it beat the incumbent? | [quack_vs_postgres.yaml](sql_benchmarks/experiments/queue/quack_vs_postgres.yaml) | [`902d1277`](sql_benchmarks/experiments/results/902d1277/) | DuckDB-over-Quack (pushdown) beats PostgreSQL by up to **13.2×**, widening with scale. |
-
-*(Act 0 exploratory scout: [`b82b4eae`](sql_benchmarks/experiments/results/b82b4eae/).)*
 
 ---
 
@@ -180,25 +128,25 @@ Independent measurement of DuckDB's **Quack** protocol (beta, v1.5.3):
 
 ```text
 .
+├── cloud/ec2/                  # Native EC2 bootstrap, dataset prep, and run_remote.sh presets
 ├── docs/
 │   ├── README.md               # Capsule contract, trust chain, & verification guide
-│   ├── experiments.md          # Auto-generated catalog of all 19 published capsules
+│   ├── experiments.md          # Auto-generated catalog of all 23 published capsules
 │   └── figures/                # Reproducible study charts
 ├── sql_benchmarks/
 │   ├── api/                    # FastAPI REST endpoints, projections, & published library
-│   ├── assets/                 # Dagster asset factories, ingestion, & reporting
+│   ├── assets/                 # Dagster asset factories, ingestion, semantic gates, & reporting
 │   ├── mcp/                    # Standalone FastMCP server (`sqlbench-mcp`, 16 tools)
 │   ├── plugins/data_sources/   # Seeded synthetic, TPC-H, & zero-copy Parquet loaders
-│   ├── resources/              # Engine adapters (DuckDB 1.5/2.0, dfv, Postgres, Quack, TypeDB, Actian)
-│   ├── scripts/sql/            # 18 benchmark suites across 12 taxonomy categories
+│   ├── resources/              # 14 IBenchmarkEngine adapters (DataFusion, dfv, DuckDB, Lance, Postgres, Quack, Malloy, TypeDB)
+│   ├── scripts/sql/            # 20 benchmark suites across 12 taxonomy categories
 │   ├── templates/              # Sandboxed Jinja2 template for capsule README.md
-│   ├── utils/                  # AST/SQL semantic hasher, Pydantic capsule card, & verifier
+│   ├── utils/                  # AST/SQL hasher, host quietness, parity, cloud_bench, cube_export, & verify
 │   └── experiments/
-│       ├── queue/              # Curated runnable experiment configs
+│       ├── queue/              # Curated runnable experiment configs (local & EC2/S3)
 │       ├── templates/          # Annotated starter config (`experiment_template.yaml`)
-│       ├── configs/            # Archived configs for published capsules
-│       └── results/            # Sealed capsules: README.md, CSV, fragments, queries, integrity.seal
-├── sql_benchmarks_tests/       # Unit, contract, projection, verify, & MCP test suite
+│       └── results/            # 23 sealed capsules: CSV, raw_runs, explain/, cube.json, integrity.seal
+├── sql_benchmarks_tests/       # 726+ unit, contract, parity, cloud, verify, & MCP tests
 ├── scripts/                    # Catalog generator, doc-claim verifier, & plotting utilities
 ├── AGENTS.md                   # Agentic benchmarking protocol
 └── FAQ.md                      # Methodology & architecture FAQ
@@ -206,20 +154,9 @@ Independent measurement of DuckDB's **Quack** protocol (beta, v1.5.3):
 
 ---
 
-## Naming & Provenance
-
-| Layer | What it is | Named by | Example |
-| :--- | :--- | :--- | :--- |
-| **Capsule** | One experiment's complete results | 8-char SHA-256 **Experiment ID** (config + SQL + measurement code) | `48c92f31` |
-| **Release** | A versioned/signed set of capsules | Human tag (e.g. `v0.3.2` or `sqlbenchdag-<topic>-v<N>-<YYYYMMDD>`) | `sqlbenchdag-quack-v1-20260614` |
-
-See [docs/README.md](docs/README.md) for the full four-guarantee trust chain (reproducibility, SHA-256 integrity, optional OpenTimestamps proof, optional signed tag).
-
----
-
 ## Security & Supply-Chain Gate
 
-Every push and pull request runs the central reusable **Level 4** security gate (`ai-sec-gate` with Ruff Bandit `S` SAST linting, `gitleaks` secret scanning, active pre-commit hook probes, 40-char SHA-pinned GitHub Actions, and `pip-audit` dependency checks) plus **CodeQL** (`python` and `actions`) in [test.yaml](.github/workflows/test.yaml) — with zero baseline file and zero rule suppressions.
+Every push and pull request runs the central reusable **Level 4** security gate (`ai-sec-gate` with Ruff Bandit `S` SAST linting, `gitleaks` secret scanning, active pre-commit hook probes, 40-char SHA-pinned GitHub Actions, and `pip-audit` dependency checks) plus **CodeQL** (`python` and `actions`) in [test.yaml](.github/workflows/test.yaml).
 
 ---
 
@@ -227,4 +164,8 @@ Every push and pull request runs the central reusable **Level 4** security gate 
 
 Copyright 2025-2026 Ramona C. Truta. Licensed under the [Apache License 2.0](LICENSE).
 
-Built with **Dagster**, **Apache DataFusion (`dfv`)**, **DuckDB**, **Postgres**, **Polars**, **PyArrow**, and **Docker**.
+Built with **Dagster**, **Apache DataFusion (`dfv`)**, **DuckDB**, **Lance**, **PostgreSQL**, **PyArrow**, and **[`benchplot`](https://github.com/rctruta/benchplot)**.
+
+---
+
+*Workspace bootstrapped and hardened with [`ai-agent-utils`](https://github.com/rctruta/ai-agent-utils).*
